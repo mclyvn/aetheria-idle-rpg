@@ -1,0 +1,541 @@
+window.Aetheria = window.Aetheria || {};
+
+(function (ns) {
+  'use strict';
+
+  ns.formatNum = function (n) {
+    if (!Number.isFinite(n)) return '0';
+    if (n < 1000) return Math.floor(n).toString();
+    const suffixes = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'];
+    let tier = Math.floor(Math.log10(Math.abs(n)) / 3);
+    if (tier >= suffixes.length) tier = suffixes.length - 1;
+    const scaled = n / Math.pow(1000, tier);
+    return (scaled >= 100 ? scaled.toFixed(0) : scaled >= 10 ? scaled.toFixed(1) : scaled.toFixed(2)) + suffixes[tier];
+  };
+
+  ns.RARITIES = [
+    { id: 0, name: 'Thường', color: '#d1d5db', mult: 1.0, affixes: 0, dust: 3, weight: 52 },
+    { id: 1, name: 'Ít Gặp', color: '#4ade80', mult: 1.45, affixes: 1, dust: 8, weight: 28 },
+    { id: 2, name: 'Hiếm', color: '#60a5fa', mult: 2.1, affixes: 2, dust: 20, weight: 13 },
+    { id: 3, name: 'Sử Thi', color: '#c084fc', mult: 3.1, affixes: 3, dust: 50, weight: 5 },
+    { id: 4, name: 'Huyền Thoại', color: '#fb923c', mult: 4.8, affixes: 4, dust: 140, weight: 1.7 },
+    { id: 5, name: 'Thần Thoại', color: '#f87171', mult: 7.5, affixes: 5, dust: 400, weight: 0.3 }
+  ];
+
+  ns.SLOTS = {
+    weapon: {
+      id: 'weapon',
+      label: 'Vũ Khí',
+      icon: '⚔️',
+      mainStat: 'atk',
+      names: ['Kiếm Sắt', 'Đại Đao', 'Kiếm Cổ Ngữ', 'Thanh Long Đao', 'Thần Kiếm Aether']
+    },
+    armor: {
+      id: 'armor',
+      label: 'Áo Giáp',
+      icon: '🛡️',
+      mainStat: 'hp',
+      names: ['Áo Vải Bền', 'Giáp Xích', 'Giáp Thép Rèn', 'Giáp Long Lân', 'Thánh Giáp Tinh Tú']
+    },
+    helmet: {
+      id: 'helmet',
+      label: 'Mũ Giáp',
+      icon: '🪖',
+      mainStat: 'def',
+      names: ['Mũ Da', 'Mũ Sắt', 'Mũ Kỵ Sĩ', 'Vương Miện Tro Tàn', 'Mũ Thần Hộ Mệnh']
+    },
+    boots: {
+      id: 'boots',
+      label: 'Giày',
+      icon: '👢',
+      mainStat: 'aspd',
+      names: ['Giày Da', 'Ủng Hành Quân', 'Giày Lướt Gió', 'Ủng Sấm Sét', 'Giày Bước Hư Không']
+    },
+    ring: {
+      id: 'ring',
+      label: 'Nhẫn',
+      icon: '💍',
+      mainStat: 'critDmg',
+      names: ['Nhẫn Đồng', 'Nhẫn Bạc', 'Nhẫn Huyết Ngọc', 'Nhẫn Ma Thuật', 'Nhẫn Vĩnh Hằng']
+    },
+    amulet: {
+      id: 'amulet',
+      label: 'Dây Chuyền',
+      icon: '📿',
+      mainStat: 'goldFind',
+      names: ['Bùa Gỗ', 'Mặt Bạc', 'Ngọc Tham Lam', 'Trái Tim Hư Không', 'Ấn Ký Aether']
+    }
+  };
+
+  ns.SLOT_ORDER = ['weapon', 'armor', 'helmet', 'boots', 'ring', 'amulet'];
+
+  ns.AFFIX_POOL = [
+    { key: 'atkPct', label: 'Công %', min: 4, max: 14, unit: '%' },
+    { key: 'hpPct', label: 'Máu %', min: 5, max: 16, unit: '%' },
+    { key: 'defFlat', label: 'Giáp', min: 2, max: 10, scaleStage: true, unit: '' },
+    { key: 'critRate', label: 'Tỷ lệ Bạo', min: 1.5, max: 6, unit: '%' },
+    { key: 'critDmg', label: 'ST Bạo', min: 8, max: 28, unit: '%' },
+    { key: 'aspd', label: 'Tốc Đánh', min: 3, max: 12, unit: '%' },
+    { key: 'lifesteal', label: 'Hút Máu', min: 1, max: 4, unit: '%' },
+    { key: 'goldFind', label: 'Rớt Vàng', min: 8, max: 25, unit: '%' },
+    { key: 'lootLuck', label: 'May Mắn Đồ', min: 6, max: 20, unit: '%' }
+  ];
+
+  ns.LEGENDARY_EFFECTS = [
+    { id: 'lightning', name: 'Sét Phán Quyết', desc: 'Mỗi đòn thứ 4 giáng sét gây 180% ATK' },
+    { id: 'vampiric', name: 'Khát Máu', desc: 'Tăng thêm +4% Hút máu & +15% Tốc đánh' },
+    { id: 'greed', name: 'Bàn Tay Midas', desc: 'Tăng thêm +45% Rớt Vàng & +20% May mắn đồ' },
+    { id: 'executioner', name: 'Đao Phủ', desc: 'Gây thêm +35% sát thương lên Boss' }
+  ];
+
+  ns.GATHER_RESOURCES = {
+    wood: { id: 'wood', name: 'Gỗ', icon: '🪵', color: '#c08457' },
+    ore: { id: 'ore', name: 'Khoáng Sản', icon: '🪨', color: '#94a3b8' },
+    herb: { id: 'herb', name: 'Thảo Dược', icon: '🌿', color: '#4ade80' },
+    crystal: { id: 'crystal', name: 'Pha Lê', icon: '💎', color: '#38bdf8' }
+  };
+
+  ns.MAP_TYPES = [
+    {
+      id: 'forest',
+      name: 'Rừng Nguyên Sinh',
+      icon: '🌲',
+      resource: 'wood',
+      unlockStage: 1,
+      mapX: 88,
+      mapY: 66,
+      desc: 'Treo máy để chặt Gỗ 🪵 từ quái rừng và cổ thụ.',
+      skyTop: '#16243b',
+      skyBot: '#29485e',
+      groundTop: '#2d5a3c',
+      groundBot: '#1d3326',
+      hillColor: '#1c3a35',
+      mobs: ['slime', 'treant', 'goblin'],
+      boss: 'orcBoss'
+    },
+    {
+      id: 'mine',
+      name: 'Hầm Mỏ Hắc Ám',
+      icon: '⛏️',
+      resource: 'ore',
+      unlockStage: 1,
+      mapX: 432,
+      mapY: 66,
+      desc: 'Khai thác Khoáng Sản 🪨 từ Người Đá và mạch quặng.',
+      skyTop: '#14131f',
+      skyBot: '#272338',
+      groundTop: '#4c465e',
+      groundBot: '#221e2e',
+      hillColor: '#1e1a2b',
+      mobs: ['bat', 'golem', 'skeleton'],
+      boss: 'lichBoss'
+    },
+    {
+      id: 'swamp',
+      name: 'Đầm Thảo Dược',
+      icon: '🌿',
+      resource: 'herb',
+      unlockStage: 5,
+      mapX: 88,
+      mapY: 204,
+      desc: 'Thu thập Thảo Dược 🌿 quý hiếm giúp hồi phục & hút máu.',
+      skyTop: '#112622',
+      skyBot: '#224a40',
+      groundTop: '#31634b',
+      groundBot: '#193327',
+      hillColor: '#18382d',
+      mobs: ['slime', 'treant', 'orc'],
+      boss: 'orcBoss'
+    },
+    {
+      id: 'crystal',
+      name: 'Khe Nứt Pha Lê',
+      icon: '💎',
+      resource: 'crystal',
+      unlockStage: 10,
+      mapX: 432,
+      mapY: 204,
+      desc: 'Khai thác Pha Lê 💎 tăng mạnh May mắn đồ & Kỹ năng.',
+      skyTop: '#140c29',
+      skyBot: '#381d5c',
+      groundTop: '#4c2c7a',
+      groundBot: '#211338',
+      hillColor: '#2b1647',
+      mobs: ['darkKnight', 'lich', 'golem'],
+      boss: 'dragonBoss'
+    },
+    {
+      id: 'volcano',
+      name: 'Núi Lửa Tro Tàn',
+      icon: '🌋',
+      resource: 'ore',
+      unlockStage: 12,
+      desc: 'Vùng nham thạch nóng bỏng, rơi nhiều Khoáng Sản 🪨 & Bụi Rèn.',
+      skyTop: '#2b1012',
+      skyBot: '#591e1a',
+      groundTop: '#6e2e26',
+      groundBot: '#2e1110',
+      hillColor: '#421614',
+      mobs: ['orc', 'darkKnight', 'golem'],
+      boss: 'dragonBoss'
+    },
+    {
+      id: 'glacier',
+      name: 'Đỉnh Băng Giá',
+      icon: '❄️',
+      resource: 'crystal',
+      unlockStage: 15,
+      desc: 'Vùng băng vĩnh cửu, rơi nhiều Pha Lê 💎 & Tinh Hạch.',
+      skyTop: '#0f2338',
+      skyBot: '#274f78',
+      groundTop: '#7ea8cc',
+      groundBot: '#334f6e',
+      hillColor: '#223e5e',
+      mobs: ['skeleton', 'lich', 'darkKnight'],
+      boss: 'lichBoss'
+    }
+  ];
+
+  ns.ZONES = ns.MAP_TYPES;
+
+  ns.WORLD_WIDTH = 3200;
+  ns.WORLD_HEIGHT = 2400;
+  ns.BASE_X = 1600;
+  ns.BASE_Y = 1200;
+
+  ns.getWorldBiome = function (x, y) {
+    // 6 organic biome regions across the 3200x2400 Open World
+    const nx = x + Math.sin(y * 0.0045) * 180;
+    const ny = y + Math.cos(x * 0.004) * 150;
+    if (ny < 1200) {
+      if (nx < 1080) return 'forest';
+      if (nx < 2120) return 'mine';
+      return 'volcano';
+    }
+    if (nx < 1080) return 'swamp';
+    if (nx < 2120) return 'crystal';
+    return 'glacier';
+  };
+
+  ns.CLASSES_DATA = {
+    warrior: {
+      id: 'warrior',
+      name: 'Chiến Binh',
+      icon: '🛡️',
+      sprite: 'hero',
+      atkScale: 1.0,
+      hpScale: 1.25,
+      aspdBonus: 0,
+      critBonus: 0,
+      range: 88,
+      ranged: false,
+      desc: 'Cận chiến bền bỉ, HP cao (+25% HP), đứng tuyến đầu.'
+    },
+    archer: {
+      id: 'archer',
+      name: 'Cung Thủ',
+      icon: '🏹',
+      sprite: 'archer',
+      atkScale: 1.05,
+      hpScale: 0.85,
+      aspdBonus: 0.4,
+      critBonus: 12,
+      range: 340,
+      ranged: true,
+      projColor: '#fde047',
+      desc: 'Bắn tên tầm xa tốc độ cao (+0.4 ASPD, +12% Bạo).'
+    },
+    wizard: {
+      id: 'wizard',
+      name: 'Pháp Sư',
+      icon: '🔮',
+      sprite: 'wizard',
+      atkScale: 1.28,
+      hpScale: 0.78,
+      aspdBonus: -0.05,
+      critBonus: 5,
+      range: 360,
+      ranged: true,
+      aoe: true,
+      projColor: '#f97316',
+      desc: 'Phóng cầu lửa tầm xa gây sát thương phép diện rộng.'
+    },
+    cleric: {
+      id: 'cleric',
+      name: 'Tu Sĩ',
+      icon: '✨',
+      sprite: 'cleric',
+      atkScale: 0.85,
+      hpScale: 1.05,
+      aspdBonus: 0.05,
+      critBonus: 0,
+      range: 260,
+      ranged: true,
+      healer: true,
+      projColor: '#4ade80',
+      desc: 'Tấn công tầm trung và hồi 2.5% Max HP cho Team mỗi đòn.'
+    }
+  };
+
+  ns.CLASS_ORDER = ['warrior', 'archer', 'wizard', 'cleric'];
+  ns.PARTY_SLOT_COSTS = [0, 150, 600, 1500];
+
+  ns.BUILDINGS_DATA = [
+    {
+      id: 'clanHall',
+      name: 'Đại Sảnh Clan',
+      icon: '🏰',
+      mapX: 1600,
+      mapY: 1200,
+      costs: { wood: 15, ore: 15 },
+      costScale: 1.5,
+      desc: 'Trung tâm Thành Trì Clan: +1 Thành viên, +10% ATK/HP & +15% Sản lượng / cấp'
+    },
+    {
+      id: 'lumberCamp',
+      name: 'Trại Thợ Mộc',
+      icon: '🏠',
+      mapX: 1500,
+      mapY: 1135,
+      costs: { wood: 10, ore: 4 },
+      costScale: 1.45,
+      desc: '+15% Tổng HP & +12% Sản lượng khai thác / cấp'
+    },
+    {
+      id: 'smeltery',
+      name: 'Lò Luyện Kim',
+      icon: '⚒️',
+      mapX: 1700,
+      mapY: 1135,
+      costs: { ore: 10, wood: 4 },
+      costScale: 1.45,
+      desc: '+15% Tổng ATK & +10% Chỉ số Trang bị / cấp'
+    },
+    {
+      id: 'alchemyGarden',
+      name: 'Vườn Giả Kim',
+      icon: '🧪',
+      mapX: 1500,
+      mapY: 1265,
+      costs: { herb: 8, wood: 6 },
+      costScale: 1.5,
+      desc: '+1.5% Hút máu & +0.8% Hồi HP/s / cấp'
+    },
+    {
+      id: 'crystalShrine',
+      name: 'Đài Pha Lê',
+      icon: '🔮',
+      mapX: 1700,
+      mapY: 1265,
+      costs: { crystal: 8, ore: 6 },
+      costScale: 1.5,
+      desc: '+12% May mắn đồ & +15% ST Kỹ năng / cấp'
+    }
+  ];
+
+  ns.CRAFT_RECIPES = [
+    {
+      id: 'craftRare',
+      name: 'Rèn Rương Đồ Hiếm+',
+      icon: '📦',
+      minRarity: 2,
+      costs: { wood: 15, ore: 15 },
+      desc: 'Đúc ngay 1 trang bị từ Hiếm (Lam) trở lên theo ải cao nhất.'
+    },
+    {
+      id: 'craftEpic',
+      name: 'Rèn Rương Sử Thi+',
+      icon: '🎁',
+      minRarity: 3,
+      costs: { wood: 35, ore: 40, crystal: 15 },
+      desc: 'Đúc ngay 1 trang bị từ Sử Thi (Tím) trở lên để gộp sao!'
+    }
+  ];
+
+  ns.ENEMIES = {
+    slime: { id: 'slime', name: 'Slime Xanh', hpMult: 0.85, atkMult: 0.8, speed: 42 },
+    treant: { id: 'treant', name: 'Mộc Tinh', hpMult: 1.15, atkMult: 0.95, speed: 38 },
+    golem: { id: 'golem', name: 'Người Đá Quặng', hpMult: 1.35, atkMult: 1.1, speed: 34 },
+    bat: { id: 'bat', name: 'Dơi Bóng Đêm', hpMult: 0.75, atkMult: 1.0, speed: 65, fly: true },
+    goblin: { id: 'goblin', name: 'Goblin Đạo Tặc', hpMult: 1.0, atkMult: 1.05, speed: 55 },
+    skeleton: { id: 'skeleton', name: 'Bộ Xương Chiến', hpMult: 1.15, atkMult: 1.15, speed: 46 },
+    orc: { id: 'orc', name: 'Orc Cuồng Nộ', hpMult: 1.4, atkMult: 1.25, speed: 40 },
+    darkKnight: { id: 'darkKnight', name: 'Hiệp Sĩ Đen', hpMult: 1.6, atkMult: 1.35, speed: 44 },
+    lich: { id: 'lich', name: 'Pháp Sư Xương', hpMult: 1.35, atkMult: 1.5, speed: 38, fly: true },
+    mimic: { id: 'mimic', name: 'Rương Vàng', hpMult: 1.2, atkMult: 0.4, speed: 35, isMimic: true },
+    orcBoss: { id: 'orcBoss', name: 'Đại Tướng Orc', hpMult: 5.5, atkMult: 1.6, speed: 34, isBoss: true },
+    lichBoss: { id: 'lichBoss', name: 'Chúa Tể Xương', hpMult: 6.2, atkMult: 1.75, speed: 32, isBoss: true, fly: true },
+    dragonBoss: { id: 'dragonBoss', name: 'Hỏa Long Cổ Đại', hpMult: 7.0, atkMult: 1.9, speed: 30, isBoss: true, fly: true }
+  };
+
+  ns.SKILLS_DATA = [
+    {
+      id: 'whirlwind',
+      name: 'Xoáy Kiếm',
+      icon: '🌀',
+      cd: 5,
+      mpCost: 6,
+      desc: 'Chém toàn bộ quái trước mặt gây sát thương AoE.',
+      baseMult: 2.2,
+      perLvMult: 0.35
+    },
+    {
+      id: 'battlecry',
+      name: 'Chiến Hống',
+      icon: '📣',
+      cd: 12,
+      mpCost: 8,
+      duration: 6,
+      desc: 'Tăng ATK và Tốc đánh trong 6 giây.',
+      baseBonus: 0.35,
+      perLvBonus: 0.08
+    },
+    {
+      id: 'meteor',
+      name: 'Thiên Thạch',
+      icon: '☄️',
+      cd: 9,
+      mpCost: 10,
+      desc: 'Gọi thiên thạch nổ tung gây sát thương cực lớn.',
+      baseMult: 4.5,
+      perLvMult: 0.75
+    },
+    {
+      id: 'shield',
+      name: 'Khiên Thánh',
+      icon: '🛡️',
+      cd: 14,
+      mpCost: 8,
+      duration: 6,
+      desc: 'Tạo lớp giáp ảo hấp thụ sát thương theo Max HP.',
+      basePct: 0.35,
+      perLvPct: 0.06
+    }
+  ];
+
+  ns.TALENTS_DATA = [
+    { id: 'atk', name: 'Sức Mạnh Tinh Tú', desc: '+25% Tổng ATK mỗi cấp', baseCost: 1, costScale: 1.5 },
+    { id: 'hp', name: 'Thể Chất Bất Hoại', desc: '+25% Tổng HP mỗi cấp', baseCost: 1, costScale: 1.5 },
+    { id: 'gold', name: 'Kho Báu Vô Tận', desc: '+30% Vàng & Bụi Rèn mỗi cấp', baseCost: 1, costScale: 1.6 },
+    { id: 'luck', name: 'Mắt Săn Kho Báu', desc: '+15% May mắn rơi đồ hiếm mỗi cấp', baseCost: 2, costScale: 1.7 },
+    { id: 'slotPower', name: 'Bậc Thầy Rèn Đúc', desc: '+20% Hiệu quả Cường hóa Ô đồ mỗi cấp', baseCost: 2, costScale: 1.8 },
+    { id: 'startStage', name: 'Khởi Hành Thần Tốc', desc: 'Bắt đầu ở Ải cao hơn (+3 Ải/cấp) sau Chuyển sinh', baseCost: 3, costScale: 2.0, maxLv: 10 }
+  ];
+
+  ns.DUNGEONS_DATA = [
+    {
+      id: 'goldVault',
+      name: 'Hầm Vàng Goblin',
+      icon: '💰',
+      mapX: 260,
+      mapY: 42,
+      duration: 30,
+      desc: 'Đập Rương Vàng & Goblin trong 30 giây để gom Vàng khổng lồ.'
+    },
+    {
+      id: 'forgeCrypt',
+      name: 'Lò Rèn Cổ Đại',
+      icon: '⚒️',
+      mapX: 260,
+      mapY: 224,
+      duration: 30,
+      desc: 'Tiêu diệt quái rèn để nhận hàng loạt Bụi Rèn và Trang bị.'
+    },
+    {
+      id: 'bossRush',
+      name: 'Đấu Trường Boss',
+      icon: '🐉',
+      mapX: 465,
+      mapY: 132,
+      duration: 40,
+      desc: 'Hạ gục các Boss liên tiếp để săn Tinh Hạch & Đồ Hiếm.'
+    }
+  ];
+
+  ns.DUNGEON_LEVELS = [
+    { lv: 1, name: 'Lv.1 Tân Thủ', unlockStage: 1, stageBonus: 0, rewardMult: 1.0, minRarity: 0 },
+    { lv: 2, name: 'Lv.2 Tinh Anh', unlockStage: 8, stageBonus: 6, rewardMult: 2.2, minRarity: 1 },
+    { lv: 3, name: 'Lv.3 Ác Mộng', unlockStage: 16, stageBonus: 14, rewardMult: 4.5, minRarity: 2 },
+    { lv: 4, name: 'Lv.4 Thần Thoại', unlockStage: 25, stageBonus: 24, rewardMult: 9.0, minRarity: 3 }
+  ];
+
+  ns.CONSUMABLES_DATA = [
+    {
+      id: 'hpPot',
+      name: 'Bình Máu',
+      icon: '🧪',
+      desc: 'Hồi ngay +55% HP tối đa.',
+      goldCost: 60,
+      craftCosts: { herb: 3, wood: 2 }
+    },
+    {
+      id: 'mpPot',
+      name: 'Bình Mana',
+      icon: '💧',
+      desc: 'Hồi ngay +55% Mana (MP) tối đa để tung kỹ năng liên tục.',
+      goldCost: 80,
+      craftCosts: { herb: 2, crystal: 2 }
+    },
+    {
+      id: 'regenScroll',
+      name: 'Cuộn Hồi Phục',
+      icon: '⚡',
+      desc: 'Tăng +200% tốc độ hồi HP & MP theo thời gian thực trong 60 giây.',
+      goldCost: 140,
+      craftCosts: { wood: 5, ore: 4, herb: 3 }
+    }
+  ];
+
+  ns.ALLY_BUFFS_DATA = [
+    {
+      id: 'healBlessing',
+      name: 'Chúc Phúc Sinh Lực',
+      giver: 'Sera (Vườn Giả Kim)',
+      buildingId: 'alchemyGarden',
+      icon: '💚',
+      basePct: 50,
+      perLvPct: 40,
+      baseDur: 60,
+      perLvDur: 10,
+      baseCd: 120,
+      desc: 'Buff hồi HP theo cấp 🧪 Vườn Giả Kim.'
+    },
+    {
+      id: 'manaBlessing',
+      name: 'Suối Nguồn Mana',
+      giver: 'Vex (Đài Pha Lê)',
+      buildingId: 'crystalShrine',
+      icon: '💙',
+      basePct: 50,
+      perLvPct: 40,
+      baseDur: 60,
+      perLvDur: 10,
+      baseCd: 120,
+      desc: 'Buff hồi Mana theo cấp 🔮 Đài Pha Lê.'
+    },
+    {
+      id: 'guildValor',
+      name: 'Hào Khí Bang Hội',
+      giver: 'Kael (Đại Sảnh Clan)',
+      buildingId: 'clanHall',
+      icon: '🔥',
+      basePct: 25,
+      perLvPct: 12,
+      baseDur: 50,
+      perLvDur: 10,
+      baseCd: 130,
+      desc: 'Buff +ATK & +Hồi phục theo cấp 🏰 Đại Sảnh Clan.'
+    }
+  ];
+
+  ns.CLAN_EMBLEMS = ['🛡️', '⚔️', '🐉', '🔥', '🌟', '👑'];
+
+  ns.CLAN_MEMBERS_DATA = [
+    { id: 'm1', name: 'Kael (Bang Chủ)', role: 'Chiến Binh', icon: '🛡️', bonus: '+Vàng & EXP Clan', prod: { gold: 2, wood: 0.25 } },
+    { id: 'm2', name: 'Lyra (Tiều Phu)', role: 'Khai Thác Rừng', icon: '🪓', bonus: '+Gỗ 🪵 tự động', prod: { wood: 0.5 } },
+    { id: 'm3', name: 'Bram (Thợ Mỏ)', role: 'Khai Quặng', icon: '⛏️', bonus: '+Khoáng Sản 🪨 tự động', prod: { ore: 0.5 } },
+    { id: 'm4', name: 'Sera (Giả Kim)', role: 'Thu Hoạch Dược', icon: '🌿', bonus: '+Thảo Dược 🌿 tự động', prod: { herb: 0.4 } },
+    { id: 'm5', name: 'Vex (Học Giả)', role: 'Tìm Pha Lê', icon: '💎', bonus: '+Pha Lê 💎 tự động', prod: { crystal: 0.35 } },
+    { id: 'm6', name: 'Drago (Hộ Vệ)', role: 'Tinh Nhuệ Clan', icon: '🐉', bonus: '+Sản lượng tổng hợp', prod: { gold: 5, wood: 0.5, ore: 0.5 } }
+  ];
+})(window.Aetheria);
