@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Aetheria RPG" />
+  <meta name="theme-color" content="#10121c" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <title>Aetheria: Chiến Binh Vô Tận — Pixel Idle RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- TOP HUD -->
+    <header class="top-hud pixel-panel">
+      <div class="hud-left">
+        <div class="game-title">⚔️ AETHERIA</div>
+        <div class="stage-info">
+          <span id="zone-name" class="zone-badge">Rừng Thì Thầm</span>
+          <span id="stage-label" class="stage-text">Ải 1 — Wave 1/10</span>
+        </div>
+        <div class="wave-progress-wrap">
+          <div id="wave-progress-bar" class="wave-progress-fill"></div>
+          <span id="boss-timer-text" class="boss-timer hidden">BOSS: 30.0s</span>
+        </div>
+      </div>
+
+      <div class="hud-currencies">
+        <div class="currency-pill gold" title="Vàng - Nâng cấp chỉ số Hero">
+          <span class="cur-icon">🪙</span>
+          <span id="cur-gold">0</span>
+        </div>
+        <div class="currency-pill dust" title="Bụi Rèn - Cường hóa Ô trang bị">
+          <span class="cur-icon">✨</span>
+          <span id="cur-dust">0</span>
+        </div>
+        <div class="currency-pill core" title="Tinh Hạch - Nâng cấp Kỹ năng & Pet">
+          <span class="cur-icon">🔮</span>
+          <span id="cur-core">0</span>
+        </div>
+        <div class="currency-pill shard" title="Mảnh Tinh Tú - Thiên phú Chuyển sinh">
+          <span class="cur-icon">🌟</span>
+          <span id="cur-shards">0</span>
+        </div>
+        <div class="currency-pill wood" title="Gỗ - Khai thác tại Rừng Nguyên Sinh">
+          <span class="cur-icon">🪵</span>
+          <span id="cur-wood">0</span>
+        </div>
+        <div class="currency-pill ore" title="Khoáng Sản - Khai thác tại Hầm Mỏ Hắc Ám">
+          <span class="cur-icon">🪨</span>
+          <span id="cur-ore">0</span>
+        </div>
+        <div class="currency-pill herb" title="Thảo Dược - Khai thác tại Đầm Thảo Dược">
+          <span class="cur-icon">🌿</span>
+          <span id="cur-herb">0</span>
+        </div>
+        <div class="currency-pill crystal" title="Pha Lê - Khai thác tại Khe Nứt Pha Lê">
+          <span class="cur-icon">💎</span>
+          <span id="cur-crystal">0</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="hud-clan-pill" class="pixel-btn btn-xs btn-clan" title="Mở quản lý Clan">
+          🛡️ Lv.1
+        </button>
+        <div class="dps-pill" title="Sát thương trung bình mỗi giây">
+          DPS: <span id="stat-dps">0</span>
+        </div>
+        <button id="btn-mode-toggle" class="pixel-btn btn-push" title="Chuyển giữa Vượt ải (Push) và Cày đồ (Farm)">
+          VƯỢT ẢI
+        </button>
+        <button id="btn-retry-boss" class="pixel-btn btn-boss hidden" title="Khiêu chiến lại Boss ải này">
+          ⚔️ ĐÁNH BOSS
+        </button>
+        <button id="btn-speed" class="pixel-btn btn-neutral" title="Tăng tốc độ game">1x</button>
+        <button id="btn-sound" class="pixel-btn btn-neutral" title="Bật/Tắt âm thanh 8-bit">🔊</button>
+        <button id="btn-open-save" class="pixel-btn btn-neutral" title="Lưu / Xuất / Nhập dữ liệu">💾</button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT SPLIT -->
+    <main class="main-layout">
+      <!-- LEFT / TOP: BATTLE VIEWPORT + SKILL BAR -->
+      <section class="battle-section">
+        <div class="canvas-wrapper pixel-panel">
+          <canvas id="battle-canvas" width="800" height="360"></canvas>
+          <div id="dungeon-banner" class="dungeon-banner hidden">
+            <span id="dungeon-banner-text">HẦM VÀNG — 45.0s</span>
+            <button id="btn-exit-dungeon" class="pixel-btn btn-danger btn-xs">Thoát</button>
+          </div>
+          <div class="hero-overlay-bars">
+            <div class="hp-bar-container">
+              <div id="hero-hp-fill" class="hp-bar-fill"></div>
+              <span id="hero-hp-text" class="hp-bar-text">100 / 100</span>
+            </div>
+            <div class="mp-bar-container">
+              <div id="hero-mp-fill" class="mp-bar-fill"></div>
+              <span id="hero-mp-text" class="mp-bar-text">100 / 100 MP</span>
+            </div>
+            <div class="shield-bar-container hidden" id="hero-shield-wrap">
+              <div id="hero-shield-fill" class="shield-bar-fill"></div>
+            </div>
+            <div id="active-buffs-row" class="active-buffs-row"></div>
+          </div>
+        </div>
+
+        <!-- SKILL & QUICK ACTION BAR -->
+        <div class="skill-bar pixel-panel">
+          <div class="skills-row" id="skills-bar"></div>
+          <div class="consumables-bar" id="consumables-bar"></div>
+          <div class="loot-log-mini" id="mini-loot-feed">
+            <span class="log-dim">Hero đang tiến bước vào Rừng Thì Thầm...</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT / BOTTOM: MANAGEMENT TABS -->
+      <section class="panel-section pixel-panel">
+        <nav class="tab-nav">
+          <button class="tab-btn active" data-tab="hero">🛡️ Hero</button>
+          <button class="tab-btn" data-tab="gear">🎒 Đồ <span id="inv-badge" class="badge">0</span></button>
+          <button class="tab-btn" data-tab="maps">🗺️ World Map</button>
+          <button class="tab-btn" data-tab="clan">🏴 Clan</button>
+          <button class="tab-btn" data-tab="skills">⚡ Skill</button>
+          <button class="tab-btn" data-tab="rebirth">🌌 C.Sinh</button>
+        </nav>
+
+        <div class="tab-content-scroll">
+          <!-- TAB 1: HERO STATS, PARTY & UPGRADES -->
+          <div id="tab-hero" class="tab-pane active">
+            <div class="pane-header">
+              <h3>⚔️ Đội Hình & Class (Tối đa 4 người)</h3>
+              <span class="hint-text">Đổi Class tự do</span>
+            </div>
+            <div id="party-list" class="upgrade-list" style="margin-bottom:10px"></div>
+
+            <div class="pane-header">
+              <h3>Huấn Luyện Chỉ Số</h3>
+              <div class="bulk-group">
+                <button class="pixel-btn btn-xs bulk-btn active" data-bulk="1">x1</button>
+                <button class="pixel-btn btn-xs bulk-btn" data-bulk="10">x10</button>
+                <button class="pixel-btn btn-xs bulk-btn" data-bulk="100">x100</button>
+                <button class="pixel-btn btn-xs bulk-btn" data-bulk="max">Max</button>
+              </div>
+            </div>
+
+            <div id="upgrade-list" class="upgrade-list"></div>
+
+            <div class="stats-summary-box">
+              <h4>Tổng Chỉ Số Hiện Tại</h4>
+              <div id="hero-stats-grid" class="stats-grid"></div>
+            </div>
+
+            <div class="pane-header mt-12">
+              <h3>🧪 Vật Phẩm Hồi Phục (Mua / Chế Tạo)</h3>
+            </div>
+            <div id="potions-shop-list" class="upgrade-list"></div>
+          </div>
+
+          <!-- TAB 2: GEAR & INVENTORY -->
+          <div id="tab-gear" class="tab-pane">
+            <div class="pane-header">
+              <h3>Trang Bị & Gộp Đồ</h3>
+              <div class="gear-actions">
+                <button id="btn-merge-all" class="pixel-btn btn-xs btn-shard" title="Gộp tất cả cặp trang bị giống nhau">🔀 Gộp Tất Cả</button>
+                <button id="btn-equip-best" class="pixel-btn btn-xs btn-push">Mặc Mạnh Nhất</button>
+                <button id="btn-salvage-all" class="pixel-btn btn-xs btn-danger">Rã Đồ Thường</button>
+              </div>
+            </div>
+
+            <div class="equipped-grid" id="equipped-slots"></div>
+
+            <div class="filter-bar">
+              <label for="auto-salvage-select">Tự động phân giải dưới:</label>
+              <select id="auto-salvage-select" class="pixel-select">
+                <option value="0">Tắt (Giữ hết)</option>
+                <option value="1">Dưới Uncommon (Rã Trắng)</option>
+                <option value="2">Dưới Rare (Rã Trắng/Lục)</option>
+                <option value="3">Dưới Epic (Rã Lam trở xuống)</option>
+                <option value="4">Dưới Legendary (Chỉ giữ Cam/Đỏ)</option>
+              </select>
+            </div>
+
+            <div class="inv-header">
+              <span>Túi Đồ (<span id="inv-count">0</span>/<span id="inv-cap">30</span>)</span>
+              <span class="hint-text">Gộp 2 đồ cùng Loại + Độ hiếm + ★ để tăng +35% chỉ số</span>
+            </div>
+            <div id="inventory-grid" class="inventory-grid"></div>
+          </div>
+
+          <!-- TAB: WORLD MAP (OPEN WORLD + CLAN BUILDINGS + RANDOM SPAWNS) -->
+          <div id="tab-maps" class="tab-pane">
+            <div class="pane-header">
+              <h3>🗺️ Thế Giới Mở (World Map)</h3>
+              <div class="gear-actions">
+                <button id="btn-wm-home" class="pixel-btn btn-xs btn-neutral" title="Đưa camera về Thành Clan">🏠 Thành</button>
+                <button id="btn-wm-hero" class="pixel-btn btn-xs btn-farm" title="Đưa camera tới vị trí Hero">⚔️ Hero</button>
+                <button id="btn-wm-scout" class="pixel-btn btn-xs btn-shard" title="Tìm kiếm phó bản & rương mới">🔍 Quét</button>
+                <button id="btn-return-push" class="pixel-btn btn-xs btn-push">Về Vượt Ải</button>
+              </div>
+            </div>
+            <div class="world-map-wrap">
+              <canvas id="world-map-canvas" width="520" height="270"></canvas>
+              <div class="hint-text" style="text-align:center;margin-top:3px">Kéo bản đồ để khám phá • Bấm đất trống để Hành Quân • Bấm Công trình/Phó bản để tương tác</div>
+            </div>
+
+            <div id="world-node-detail" class="node-detail-box mt-8"></div>
+
+            <div class="pane-header mt-12">
+              <h3>📡 Phó Bản & Rương Ngẫu Nhiên Đang Mở</h3>
+              <span class="hint-text">Bấm để bay tới</span>
+            </div>
+            <div id="world-radar-list" class="upgrade-list"></div>
+
+            <div class="pane-header mt-12">
+              <h3>⚒️ Xưởng Đúc Trang Bị Clan</h3>
+            </div>
+            <div id="craft-list" class="upgrade-list"></div>
+          </div>
+
+          <!-- TAB: CLAN MANAGEMENT -->
+          <div id="tab-clan" class="tab-pane">
+            <div id="clan-overview-box" class="clan-box"></div>
+
+            <div class="pane-header mt-12">
+              <h3>🤝 Xin Buff Từ Đồng Minh (Hồi Nhanh)</h3>
+            </div>
+            <div id="ally-buffs-list" class="upgrade-list"></div>
+
+            <div class="pane-header mt-12">
+              <h3>Cống Hiến Tăng Cấp Clan</h3>
+              <span class="hint-text">Mở giới hạn Lv Công trình</span>
+            </div>
+            <div id="clan-contribute-list" class="upgrade-list"></div>
+
+            <div class="pane-header mt-12">
+              <h3>Thành Viên Clan (Sản Xuất Thụ Động)</h3>
+            </div>
+            <div id="clan-members-list" class="upgrade-list"></div>
+          </div>
+
+          <!-- TAB 3: SKILLS & PET -->
+          <div id="tab-skills" class="tab-pane">
+            <div class="pane-header">
+              <h3>Kỹ Năng Chủ Động</h3>
+              <span class="hint-text">Dùng Tinh Hạch 🔮 để nâng cấp</span>
+            </div>
+            <div id="skills-upgrade-list" class="skills-upgrade-list"></div>
+
+            <div class="pane-header mt-12">
+              <h3>Thú Cưng Đồng Hành (Pet)</h3>
+            </div>
+            <div id="pet-panel" class="pet-panel"></div>
+          </div>
+
+          <!-- TAB 5: REBIRTH / PRESTIGE -->
+          <div id="tab-rebirth" class="tab-pane">
+            <div class="rebirth-box">
+              <h3>🌌 Chuyển Sinh (Rebirth)</h3>
+              <p id="rebirth-desc">Đạt <strong>Ải 20</strong> để mở khóa Chuyển Sinh. Đặt lại Ải & cấp Vàng, giữ nguyên Trang bị, Cường hóa Ô, Kỹ năng, Pet và nhận <strong>Mảnh Tinh Tú 🌟</strong>.</p>
+              <div class="rebirth-preview">
+                <span>Ải cao nhất lần này: <strong id="rebirth-max-stage">1</strong></span>
+                <span>Nhận được: <strong id="rebirth-gain" class="shard-text">+0 🌟</strong></span>
+              </div>
+              <button id="btn-rebirth" class="pixel-btn btn-shard" disabled>CHUYỂN SINH NGAY</button>
+            </div>
+
+            <div class="pane-header mt-12">
+              <h3>Cây Thiên Phú Vĩnh Viễn</h3>
+            </div>
+            <div id="talents-list" class="upgrade-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: ITEM INSPECT / COMPARE -->
+  <div id="item-modal" class="modal hidden">
+    <div class="modal-card pixel-panel">
+      <div class="modal-header">
+        <span id="modal-item-name" class="item-title">Kiếm Sắt</span>
+        <button id="modal-close" class="pixel-btn btn-xs btn-neutral">✕</button>
+      </div>
+      <div id="modal-item-body" class="modal-body"></div>
+      <div class="modal-footer" id="modal-item-actions"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: OFFLINE REWARDS -->
+  <div id="offline-modal" class="modal hidden">
+    <div class="modal-card pixel-panel">
+      <div class="modal-header">
+        <span class="item-title">⏳ Chiến Lợi Phẩm Treo Máy (Offline)</span>
+        <button id="offline-close" class="pixel-btn btn-xs btn-neutral">✕</button>
+      </div>
+      <div id="offline-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="offline-claim" class="pixel-btn btn-push">NHẬN TOÀN BỘ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SAVE MANAGER -->
+  <div id="save-modal" class="modal hidden">
+    <div class="modal-card pixel-panel">
+      <div class="modal-header">
+        <span class="item-title">💾 Quản Lý Dữ Liệu Save</span>
+        <button id="save-close" class="pixel-btn btn-xs btn-neutral">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint-text">Game tự động lưu mỗi 8 giây. Bạn có thể sao lưu hoặc khôi phục mã Save tại đây.</p>
+        <div class="save-tools">
+          <button id="btn-export-save" class="pixel-btn btn-xs btn-neutral">Xuất Save</button>
+          <button id="btn-import-save" class="pixel-btn btn-xs btn-neutral">Nhập Save</button>
+          <button id="btn-reset-save" class="pixel-btn btn-xs btn-danger">Xóa Dữ Liệu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/worldmap.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
