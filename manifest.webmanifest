@@ -1,0 +1,18 @@
+{
+  "name": "Aetheria: Chiến Binh Vô Tận",
+  "short_name": "Aetheria RPG",
+  "description": "Pixel Idle RPG — Săn đồ, lập Team 4 người, Clan & Thế Giới Mở.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#10121c",
+  "theme_color": "#10121c",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
