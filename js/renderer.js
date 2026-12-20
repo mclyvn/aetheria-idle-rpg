@@ -298,6 +298,22 @@ window.Aetheria = window.Aetheria || {};
         ctx.stroke();
       }
 
+      // Enemy AoE shockwave rings
+      for (const ar of eng.aoeRings || []) {
+        const prog = 1 - ar.life / ar.maxLife;
+        const r = Math.max(8, ar.maxRadius * prog);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (ar.life / ar.maxLife) * 0.75);
+        ctx.fillStyle = ar.color + '28';
+        ctx.strokeStyle = ar.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(ar.x, ar.y + 8, r, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Particles
       for (const pt of eng.particles) {
         ctx.fillStyle = pt.color;
