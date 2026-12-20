@@ -203,10 +203,81 @@ window.Aetheria = window.Aetheria || {};
   ns.BASE_X = 1600;
   ns.BASE_Y = 1200;
 
-  ns.getWorldBiome = function (x, y) {
-    // 6 organic biome regions across the 3200x2400 Open World
-    const nx = x + Math.sin(y * 0.0045) * 180;
-    const ny = y + Math.cos(x * 0.004) * 150;
+  ns.WORLD_MAPS = [
+    {
+      tier: 1,
+      name: 'Lục Địa Khởi Nguyên',
+      icon: '🌍',
+      minLv: 1,
+      maxLv: 20,
+      unlockStage: 1,
+      yieldMult: 1.0,
+      minRarity: 0,
+      tint: null,
+      desc: 'Bản đồ tân thủ (Lv.1–20), cân bằng Gỗ, Khoáng Sản & Thảo Dược.'
+    },
+    {
+      tier: 2,
+      name: 'Vùng Đất Bóng Đêm',
+      icon: '🌑',
+      minLv: 21,
+      maxLv: 40,
+      unlockStage: 21,
+      yieldMult: 2.2,
+      minRarity: 1,
+      tint: 'rgba(20, 8, 40, 0.22)',
+      desc: 'Bản đồ trung cấp (Lv.21–40), x2.2 sản lượng & rơi đồ Ít Gặp+.'
+    },
+    {
+      tier: 3,
+      name: 'Đỉnh Cao Tinh Tú',
+      icon: '🌌',
+      minLv: 41,
+      maxLv: 70,
+      unlockStage: 41,
+      yieldMult: 4.5,
+      minRarity: 2,
+      tint: 'rgba(10, 28, 56, 0.24)',
+      desc: 'Bản đồ cao cấp (Lv.41–70), x4.5 sản lượng & rơi đồ Hiếm+.'
+    },
+    {
+      tier: 4,
+      name: 'Cõi Thần Thoại',
+      icon: '👑',
+      minLv: 71,
+      maxLv: 110,
+      unlockStage: 71,
+      yieldMult: 9.0,
+      minRarity: 3,
+      tint: 'rgba(58, 12, 16, 0.25)',
+      desc: 'Bản đồ tối thượng (Lv.71+), x9.0 sản lượng & rơi đồ Sử Thi+.'
+    }
+  ];
+
+  ns.getWorldBiome = function (x, y, mapTier = 1) {
+    // 6 organic biome regions across the 3200x2400 Open World, shifted per World Tier
+    const nx = x + Math.sin(y * 0.0045 + mapTier) * 180;
+    const ny = y + Math.cos(x * 0.004 + mapTier * 1.7) * 150;
+    if (mapTier === 2) {
+      if (ny < 1200) {
+        if (nx < 1080) return 'mine';
+        if (nx < 2120) return 'volcano';
+        return 'swamp';
+      }
+      if (nx < 1080) return 'crystal';
+      if (nx < 2120) return 'glacier';
+      return 'forest';
+    }
+    if (mapTier >= 3) {
+      if (ny < 1200) {
+        if (nx < 1080) return 'volcano';
+        if (nx < 2120) return 'crystal';
+        return 'glacier';
+      }
+      if (nx < 1080) return 'mine';
+      if (nx < 2120) return 'swamp';
+      return 'crystal';
+    }
     if (ny < 1200) {
       if (nx < 1080) return 'forest';
       if (nx < 2120) return 'mine';
@@ -215,6 +286,14 @@ window.Aetheria = window.Aetheria || {};
     if (nx < 1080) return 'swamp';
     if (nx < 2120) return 'crystal';
     return 'glacier';
+  };
+
+  ns.getWorldLevelAt = function (x, y, mapTier = 1) {
+    const cfg = ns.WORLD_MAPS.find((w) => w.tier === mapTier) || ns.WORLD_MAPS[0];
+    const maxDist = 1850;
+    const dist = Math.min(maxDist, Math.hypot(x - ns.BASE_X, y - ns.BASE_Y));
+    const ratio = dist / maxDist;
+    return Math.round(cfg.minLv + ratio * (cfg.maxLv - cfg.minLv));
   };
 
   ns.CLASSES_DATA = {
