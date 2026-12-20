@@ -82,6 +82,7 @@
         </button>
         <button id="btn-speed" class="pixel-btn btn-neutral" title="Tăng tốc độ game">1x</button>
         <button id="btn-sound" class="pixel-btn btn-neutral" title="Bật/Tắt âm thanh 8-bit">🔊</button>
+        <button id="btn-open-bestiary" class="pixel-btn btn-neutral" title="Sổ Tay Quái Vật (Bestiary)">📖</button>
         <button id="btn-open-save" class="pixel-btn btn-neutral" title="Lưu / Xuất / Nhập dữ liệu">💾</button>
       </div>
     </header>
@@ -216,6 +217,12 @@
             <div id="world-node-detail" class="node-detail-box mt-8"></div>
 
             <div class="pane-header mt-12">
+              <h3>🐉 Boss Thế Giới (Cả Server Cùng Đánh)</h3>
+              <span class="hint-text">Chia sẻ HP Server</span>
+            </div>
+            <div id="world-boss-card" class="node-detail-box"></div>
+
+            <div class="pane-header mt-12">
               <h3>📡 Phó Bản & Rương Ngẫu Nhiên Đang Mở</h3>
               <span class="hint-text">Bấm để bay tới</span>
             </div>
@@ -306,6 +313,20 @@
       <div id="offline-body" class="modal-body"></div>
       <div class="modal-footer">
         <button id="offline-claim" class="pixel-btn btn-push">NHẬN TOÀN BỘ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BESTIARY (MONSTER CODEX) -->
+  <div id="bestiary-modal" class="modal hidden">
+    <div class="modal-card pixel-panel" style="max-width:540px;max-height:85vh">
+      <div class="modal-header">
+        <span class="item-title">📖 Sổ Tay Quái Vật (Bestiary)</span>
+        <button id="bestiary-close" class="pixel-btn btn-xs btn-neutral">✕</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto;max-height:68vh">
+        <div id="bestiary-summary" class="hint-text"></div>
+        <div id="bestiary-grid" class="bestiary-grid"></div>
       </div>
     </div>
   </div>
