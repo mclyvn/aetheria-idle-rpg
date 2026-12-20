@@ -517,9 +517,9 @@ window.Aetheria = window.Aetheria || {};
   ];
 
   ns.ELITE_TIERS = [
-    { tier: 1, name: 'Tinh Anh', color: '#4ade80', hpMult: 1.9, atkMult: 1.2, minRarity: 1, weight: 60 },
-    { tier: 2, name: 'Thủ Lĩnh', color: '#c084fc', hpMult: 2.7, atkMult: 1.45, minRarity: 2, weight: 30 },
-    { tier: 3, name: 'Ác Bá', color: '#fb923c', hpMult: 3.8, atkMult: 1.7, minRarity: 3, weight: 10 }
+    { tier: 1, name: 'Tinh Anh', color: '#4ade80', hpMult: 2.8, atkMult: 1.25, armorBonus: 0.10, minRarity: 1, weight: 60 },
+    { tier: 2, name: 'Thủ Lĩnh', color: '#c084fc', hpMult: 4.2, atkMult: 1.5, armorBonus: 0.18, minRarity: 2, weight: 30 },
+    { tier: 3, name: 'Ác Bá', color: '#fb923c', hpMult: 6.0, atkMult: 1.8, armorBonus: 0.25, minRarity: 3, weight: 10 }
   ];
 
   ns.ELITE_AFFIXES = [
@@ -532,42 +532,42 @@ window.Aetheria = window.Aetheria || {};
   ns.ENEMIES = {
     slime: { id: 'slime', name: 'Slime Xanh', family: 'forest', role: 'Cận chiến', hpMult: 0.85, atkMult: 0.8, speed: 42 },
     treant: { id: 'treant', name: 'Mộc Tinh', family: 'forest', role: 'Chống chịu', hpMult: 1.15, atkMult: 0.95, speed: 38, armor: 0.12 },
-    golem: { id: 'golem', name: 'Người Đá Quặng', family: 'stone', role: 'Chống chịu', hpMult: 1.35, atkMult: 1.1, speed: 34, armor: 0.22 },
+    golem: { id: 'golem', name: 'Người Đá Quặng', family: 'stone', role: 'Chống chịu', hpMult: 1.35, atkMult: 1.1, speed: 34, armor: 0.22, aoeSkill: { name: 'Địa Chấn AoE', color: '#94a3b8', mult: 1.25, radius: 95 } },
     bat: { id: 'bat', name: 'Dơi Bóng Đêm', family: 'magic', role: 'Bay nhanh', hpMult: 0.75, atkMult: 1.0, speed: 65, fly: true },
     goblin: { id: 'goblin', name: 'Goblin Đạo Tặc', family: 'forest', role: 'Cận chiến', hpMult: 1.0, atkMult: 1.05, speed: 55 },
-    goblinArcher: { id: 'goblinArcher', name: 'Goblin Cung Thủ', family: 'forest', role: 'Đánh xa', hpMult: 0.9, atkMult: 1.2, speed: 46, ranged: true, range: 245, projColor: '#fde047' },
-    pyroImp: { id: 'pyroImp', name: 'Tiểu Quỷ Lửa', family: 'stone', role: 'Đánh xa', hpMult: 1.05, atkMult: 1.3, speed: 48, fly: true, ranged: true, range: 255, projColor: '#f97316' },
-    elfMage: { id: 'elfMage', name: 'Hắc Pháp Sư', family: 'magic', role: 'Đánh xa', hpMult: 1.15, atkMult: 1.45, speed: 40, ranged: true, range: 270, projColor: '#c084fc' },
-    frostSpirit: { id: 'frostSpirit', name: 'Tinh Linh Băng', family: 'magic', role: 'Đánh xa', hpMult: 1.2, atkMult: 1.4, speed: 44, fly: true, ranged: true, range: 265, projColor: '#38bdf8' },
+    goblinArcher: { id: 'goblinArcher', name: 'Goblin Cung Thủ', family: 'forest', role: 'Đánh xa', hpMult: 0.9, atkMult: 1.2, speed: 46, ranged: true, range: 245, projColor: '#fde047', comboHits: 2 },
+    pyroImp: { id: 'pyroImp', name: 'Tiểu Quỷ Lửa', family: 'stone', role: 'Đánh xa', hpMult: 1.05, atkMult: 1.3, speed: 48, fly: true, ranged: true, range: 255, projColor: '#f97316', aoeSkill: { name: 'Bão Lửa AoE', color: '#f97316', mult: 1.35, radius: 90 } },
+    elfMage: { id: 'elfMage', name: 'Hắc Pháp Sư', family: 'magic', role: 'Đánh xa', hpMult: 1.15, atkMult: 1.45, speed: 40, ranged: true, range: 270, projColor: '#c084fc', aoeSkill: { name: 'Mưa Hắc Ám AoE', color: '#c084fc', mult: 1.4, radius: 100 } },
+    frostSpirit: { id: 'frostSpirit', name: 'Tinh Linh Băng', family: 'magic', role: 'Đánh xa', hpMult: 1.2, atkMult: 1.4, speed: 44, fly: true, ranged: true, range: 265, projColor: '#38bdf8', aoeSkill: { name: 'Sóng Băng AoE', color: '#38bdf8', mult: 1.35, radius: 95 } },
     skeleton: { id: 'skeleton', name: 'Bộ Xương Chiến', family: 'stone', role: 'Cận chiến', hpMult: 1.15, atkMult: 1.15, speed: 46 },
-    orc: { id: 'orc', name: 'Orc Cuồng Nộ', family: 'stone', role: 'Cận chiến', hpMult: 1.4, atkMult: 1.25, speed: 40 },
-    darkKnight: { id: 'darkKnight', name: 'Hiệp Sĩ Đen', family: 'stone', role: 'Chống chịu', hpMult: 1.6, atkMult: 1.35, speed: 44, armor: 0.18 },
-    lich: { id: 'lich', name: 'Pháp Sư Xương', family: 'magic', role: 'Đánh xa', hpMult: 1.25, atkMult: 1.4, speed: 38, fly: true, ranged: true, range: 250, projColor: '#a855f7' },
+    orc: { id: 'orc', name: 'Orc Cuồng Nộ', family: 'stone', role: 'Cận chiến', hpMult: 1.4, atkMult: 1.25, speed: 40, comboHits: 2 },
+    darkKnight: { id: 'darkKnight', name: 'Hiệp Sĩ Đen', family: 'stone', role: 'Chống chịu', hpMult: 1.6, atkMult: 1.35, speed: 44, armor: 0.18, comboHits: 2 },
+    lich: { id: 'lich', name: 'Pháp Sư Xương', family: 'magic', role: 'Đánh xa', hpMult: 1.25, atkMult: 1.4, speed: 38, fly: true, ranged: true, range: 250, projColor: '#a855f7', aoeSkill: { name: 'Vòng Tử Khí AoE', color: '#a855f7', mult: 1.35, radius: 95 } },
 
     // World 2+ Monsters
-    wolf: { id: 'wolf', name: 'Sói Bóng Tối', family: 'forest', role: 'Tốc độ', hpMult: 1.1, atkMult: 1.3, speed: 68 },
+    wolf: { id: 'wolf', name: 'Sói Bóng Tối', family: 'forest', role: 'Tốc độ', hpMult: 1.1, atkMult: 1.3, speed: 68, comboHits: 2 },
     spider: { id: 'spider', name: 'Nhện Độc Hang Sâu', family: 'forest', role: 'Đánh xa', hpMult: 1.15, atkMult: 1.35, speed: 46, ranged: true, range: 230, projColor: '#4ade80' },
-    demon: { id: 'demon', name: 'Ác Ma Tro Tàn', family: 'stone', role: 'Cận chiến', hpMult: 1.5, atkMult: 1.45, speed: 48 },
+    demon: { id: 'demon', name: 'Ác Ma Tro Tàn', family: 'stone', role: 'Cận chiến', hpMult: 1.5, atkMult: 1.45, speed: 48, aoeSkill: { name: 'Nổ Tro Tàn AoE', color: '#ef4444', mult: 1.35, radius: 95 } },
 
     // World 3+ Monsters
     crystalGuard: { id: 'crystalGuard', name: 'Vệ Binh Pha Lê', family: 'magic', role: 'Chống chịu', hpMult: 1.75, atkMult: 1.3, speed: 34, armor: 0.28 },
-    voidGhost: { id: 'voidGhost', name: 'Bóng Ma Hư Không', family: 'magic', role: 'Đánh xa', hpMult: 1.3, atkMult: 1.55, speed: 42, fly: true, ranged: true, range: 270, projColor: '#38bdf8' },
-    yeti: { id: 'yeti', name: 'Người Tuyết Băng Giá', family: 'stone', role: 'Chống chịu', hpMult: 1.65, atkMult: 1.4, speed: 36, armor: 0.2 },
-    iceKnight: { id: 'iceKnight', name: 'Kỵ Sĩ Băng', family: 'magic', role: 'Cận chiến', hpMult: 1.55, atkMult: 1.5, speed: 46 },
+    voidGhost: { id: 'voidGhost', name: 'Bóng Ma Hư Không', family: 'magic', role: 'Đánh xa', hpMult: 1.3, atkMult: 1.55, speed: 42, fly: true, ranged: true, range: 270, projColor: '#38bdf8', aoeSkill: { name: 'Xé Không Gian AoE', color: '#38bdf8', mult: 1.4, radius: 100 } },
+    yeti: { id: 'yeti', name: 'Người Tuyết Băng Giá', family: 'stone', role: 'Chống chịu', hpMult: 1.65, atkMult: 1.4, speed: 36, armor: 0.2, comboHits: 2 },
+    iceKnight: { id: 'iceKnight', name: 'Kỵ Sĩ Băng', family: 'magic', role: 'Cận chiến', hpMult: 1.55, atkMult: 1.5, speed: 46, comboHits: 2 },
 
     // World 4+ Monsters
-    fallenAngel: { id: 'fallenAngel', name: 'Thiên Thần Sa Ngã', family: 'magic', role: 'Đánh xa', hpMult: 1.65, atkMult: 1.7, speed: 44, fly: true, ranged: true, range: 280, projColor: '#f43f5e' },
-    titan: { id: 'titan', name: 'Titan Hủy Diệt', family: 'stone', role: 'Chống chịu', hpMult: 2.1, atkMult: 1.6, speed: 30, armor: 0.3 },
-    aetherReaper: { id: 'aetherReaper', name: 'Tử Thần Aether', family: 'magic', role: 'Sát thủ', hpMult: 1.55, atkMult: 1.85, speed: 56, fly: true },
+    fallenAngel: { id: 'fallenAngel', name: 'Thiên Thần Sa Ngã', family: 'magic', role: 'Đánh xa', hpMult: 1.65, atkMult: 1.7, speed: 44, fly: true, ranged: true, range: 280, projColor: '#f43f5e', aoeSkill: { name: 'Thánh Quang AoE', color: '#f43f5e', mult: 1.45, radius: 105 } },
+    titan: { id: 'titan', name: 'Titan Hủy Diệt', family: 'stone', role: 'Chống chịu', hpMult: 2.1, atkMult: 1.6, speed: 30, armor: 0.3, aoeSkill: { name: 'Chấn Động Titan AoE', color: '#fb923c', mult: 1.5, radius: 115 } },
+    aetherReaper: { id: 'aetherReaper', name: 'Tử Thần Aether', family: 'magic', role: 'Sát thủ', hpMult: 1.55, atkMult: 1.85, speed: 56, fly: true, comboHits: 3 },
 
-    // Special & Bosses
+    // Special & Bosses (Trâu hơn + AoE + Combo)
     mimic: { id: 'mimic', name: 'Rương Vàng', family: 'stone', role: 'Kho báu', hpMult: 1.2, atkMult: 0.4, speed: 35, isMimic: true },
-    orcBoss: { id: 'orcBoss', name: 'Đại Tướng Orc', family: 'stone', role: 'Boss', hpMult: 5.5, atkMult: 1.6, speed: 34, isBoss: true, bossSkill: 'roar' },
-    lichBoss: { id: 'lichBoss', name: 'Chúa Tể Xương', family: 'magic', role: 'Boss Triệu hồi', hpMult: 6.2, atkMult: 1.7, speed: 32, isBoss: true, fly: true, bossSkill: 'summon' },
-    spiderQueen: { id: 'spiderQueen', name: 'Vua Nhện Độc', family: 'forest', role: 'Boss Độc', hpMult: 6.4, atkMult: 1.75, speed: 36, isBoss: true, bossSkill: 'blast' },
-    dragonBoss: { id: 'dragonBoss', name: 'Hỏa Long Cổ Đại', family: 'stone', role: 'Boss Hỏa', hpMult: 7.0, atkMult: 1.9, speed: 30, isBoss: true, fly: true, bossSkill: 'blast' },
-    iceKing: { id: 'iceKing', name: 'Băng Vương Cổ Đại', family: 'magic', role: 'Boss Băng', hpMult: 7.4, atkMult: 1.95, speed: 30, isBoss: true, bossSkill: 'blast' },
-    aetherLord: { id: 'aetherLord', name: 'Ma Vương Aether', family: 'magic', role: 'Boss Tối Thượng', hpMult: 8.2, atkMult: 2.1, speed: 32, isBoss: true, fly: true, bossSkill: 'summon' }
+    orcBoss: { id: 'orcBoss', name: 'Đại Tướng Orc', family: 'stone', role: 'Boss', hpMult: 9.0, atkMult: 1.65, speed: 34, armor: 0.16, isBoss: true, bossSkill: 'roar', comboHits: 2, aoeSkill: { name: 'Địa Chấn Chiến Tướng AoE', color: '#fb923c', mult: 1.5, radius: 115 } },
+    lichBoss: { id: 'lichBoss', name: 'Chúa Tể Xương', family: 'magic', role: 'Boss Triệu hồi', hpMult: 10.0, atkMult: 1.75, speed: 32, armor: 0.18, isBoss: true, fly: true, bossSkill: 'summon', aoeSkill: { name: 'Bão Tử Khí AoE', color: '#c084fc', mult: 1.5, radius: 115 } },
+    spiderQueen: { id: 'spiderQueen', name: 'Vua Nhện Độc', family: 'forest', role: 'Boss Độc', hpMult: 10.5, atkMult: 1.8, speed: 36, armor: 0.18, isBoss: true, bossSkill: 'blast', comboHits: 2, aoeSkill: { name: 'Phun Độc AoE', color: '#4ade80', mult: 1.45, radius: 110 } },
+    dragonBoss: { id: 'dragonBoss', name: 'Hỏa Long Cổ Đại', family: 'stone', role: 'Boss Hỏa', hpMult: 11.5, atkMult: 1.95, speed: 30, armor: 0.22, isBoss: true, fly: true, bossSkill: 'blast', comboHits: 2, aoeSkill: { name: 'Hơi Thở Rồng AoE', color: '#ef4444', mult: 1.6, radius: 120 } },
+    iceKing: { id: 'iceKing', name: 'Băng Vương Cổ Đại', family: 'magic', role: 'Boss Băng', hpMult: 12.0, atkMult: 2.0, speed: 30, armor: 0.24, isBoss: true, bossSkill: 'blast', aoeSkill: { name: 'Bão Tuyết Vĩnh Cửu AoE', color: '#38bdf8', mult: 1.6, radius: 120 } },
+    aetherLord: { id: 'aetherLord', name: 'Ma Vương Aether', family: 'magic', role: 'Boss Tối Thượng', hpMult: 13.5, atkMult: 2.15, speed: 32, armor: 0.28, isBoss: true, fly: true, bossSkill: 'summon', comboHits: 3, aoeSkill: { name: 'Hủy Diệt Hư Không AoE', color: '#f43f5e', mult: 1.7, radius: 130 } }
   };
 
   ns.WORLD_MONSTER_POOLS = {
