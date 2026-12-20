@@ -93,6 +93,7 @@ window.Aetheria = window.Aetheria || {};
       this.enemyProjectiles = [];
       this.lightningBolts = [];
       this.meteors = [];
+      this.aoeRings = [];
       this.whirlwindFlash = 0;
       this.dungeon = null; // { id, timeLeft, kills }
       this.dpsWindow = []; // { t, dmg }
@@ -1317,8 +1318,8 @@ window.Aetheria = window.Aetheria || {};
       if (isBossWave) {
         const bossTpl = ns.ENEMIES[zone.boss];
         this.spawnEnemy(bossTpl, effStage, true, false);
-        this.bossMaxTimer = 30;
-        this.bossTimer = 30;
+        this.bossMaxTimer = 40;
+        this.bossTimer = 40;
         ns.Audio.boss();
         this.log(`⚠️ Boss Ải ${effStage}: ${bossTpl.name} xuất hiện!`, '#ff6b6b');
       } else {
@@ -1412,8 +1413,11 @@ window.Aetheria = window.Aetheria || {};
         ranged: !!tpl.ranged,
         range: tpl.range || 240,
         projColor: tpl.projColor || '#ef4444',
-        armor: tpl.armor || 0,
+        armor: Math.min(0.65, (tpl.armor || 0) + (eliteTier ? eliteTier.armorBonus || 0 : 0)),
         affix,
+        aoeSkill: tpl.aoeSkill || null,
+        comboHits: tpl.comboHits || (isBoss ? 2 : 0),
+        atkCount: 0,
         bossSkill: tpl.bossSkill || null,
         bossSkillTimer: isBoss ? 7.5 : 0,
         x: 680 + offsetX + Math.random() * 40,
@@ -1804,7 +1808,43 @@ window.Aetheria = window.Aetheria || {};
           e.atkTimer -= dt;
           if (e.atkTimer <= 0) {
             e.atkTimer = e.isBoss ? 1.15 : 1.45;
-            if (e.ranged) {
+            e.atkCount = (e.atkCount || 0) + 1;
+
+            const isComboTurn = e.atkCount % 3 === 0 && (e.aoeSkill || e.comboHits >= 2 || e.isElite || e.isBoss);
+            if (isComboTurn) {
+              // Combo xen lẫn đánh thường: AoE (tùy con) + đòn nối hoặc Liên Hoàn Kích
+              if (e.aoeSkill) {
+                this.triggerEnemyAoe(e, st);
+                if (this.heroHp <= 0) {
+                  this.handleDefeat(`Hero đã gục ngã trước ${e.aoeSkill.name}!`);
+                  return;
+                }
+              }
+              if (e.comboHits >= 2 || !e.aoeSkill) {
+                const hits = e.comboHits >= 2 ? e.comboHits : 2;
+                this.addFloatText(e.x, e.y - 44, `⚡ COMBO x${hits}!`, '#facc15', 16);
+                for (let h = 0; h < hits; h++) {
+                  if (e.ranged) {
+                    this.enemyProjectiles.push({
+                      x: e.x - 16 - h * 18,
+                      y: e.y - 20 - h * 4,
+                      speed: 310,
+                      dmg: Math.max(1, Math.round(e.atk * 0.72)),
+                      color: e.projColor || '#a855f7'
+                    });
+                  } else {
+                    const cDmg = this.applyDamageToHero(Math.max(1, Math.round(e.atk * 0.75)), st);
+                    if (e.affix && e.affix.lifesteal && cDmg > 0) {
+                      e.hp = Math.min(e.maxHp, e.hp + Math.round(cDmg * e.affix.lifesteal));
+                    }
+                    if (this.heroHp <= 0) {
+                      this.handleDefeat('Hero đã gục ngã trước chuỗi Combo!');
+                      return;
+                    }
+                  }
+                }
+              }
+            } else if (e.ranged) {
               this.enemyProjectiles.push({ x: e.x - 16, y: e.y - 20, speed: 290, dmg: e.atk, color: e.projColor || '#a855f7' });
             } else {
               const dmgDealt = this.applyDamageToHero(e.atk, st);
@@ -1890,6 +1930,12 @@ window.Aetheria = window.Aetheria || {};
         if (this.lightningBolts[i].timer <= 0) this.lightningBolts.splice(i, 1);
       }
 
+      for (let i = this.aoeRings.length - 1; i >= 0; i--) {
+        const ar = this.aoeRings[i];
+        ar.life -= dt;
+        if (ar.life <= 0) this.aoeRings.splice(i, 1);
+      }
+
       for (let i = this.meteors.length - 1; i >= 0; i--) {
         const m = this.meteors[i];
         m.y += 420 * dt;
@@ -1920,6 +1966,25 @@ window.Aetheria = window.Aetheria || {};
       if (this.dpsWindow.length === 0) return 0;
       const sum = this.dpsWindow.reduce((a, b) => a + b.dmg, 0);
       return Math.round(sum / 4);
+    }
+
+    triggerEnemyAoe(enemy, st) {
+      if (!enemy || !enemy.aoeSkill) return 0;
+      const aoe = enemy.aoeSkill;
+      const targetX = this.heroX - 18;
+      const targetY = this.groundY - 18;
+      this.aoeRings.push({
+        x: targetX,
+        y: targetY,
+        maxRadius: aoe.radius || 95,
+        color: aoe.color || '#f97316',
+        life: 0.45,
+        maxLife: 0.45
+      });
+      this.spawnSparks(targetX, targetY, aoe.color || '#f97316', 10);
+      this.addFloatText(enemy.x, enemy.y - 54, `💥 ${aoe.name}!`, aoe.color || '#f97316', 17);
+      const dmg = Math.max(1, Math.round(enemy.atk * (aoe.mult || 1.35)));
+      return this.applyDamageToHero(dmg, st);
     }
 
     applyDamageToHero(rawDmg, st) {
