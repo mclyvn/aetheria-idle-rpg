@@ -176,7 +176,7 @@ window.Aetheria = window.Aetheria || {};
         ctx.fillRect(e.x - 16, eng.groundY - 2, 32, 6);
 
         if (e.isElite) {
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
+          ctx.strokeStyle = e.affix ? e.affix.color : 'rgba(250, 204, 21, 0.75)';
           ctx.lineWidth = 2;
           ctx.strokeRect(e.x - 24, e.y - e.scale * 12 + bob, 48, e.scale * 12);
         }
@@ -196,10 +196,16 @@ window.Aetheria = window.Aetheria || {};
         ctx.fillRect(bx, by, Math.max(0, Math.round(barW * (e.hp / e.maxHp))), barH);
       }
 
-      // Projectiles & Meteors & Lightning
+      // Projectiles, Enemy Projectiles & Meteors
       for (const p of eng.projectiles) {
         ctx.fillStyle = p.color || '#67e8f9';
         ctx.fillRect(Math.round(p.x - 4), Math.round(p.y - 4), 9, 6);
+      }
+
+      for (const ep of eng.enemyProjectiles || []) {
+        ctx.fillStyle = ep.color || '#ef4444';
+        const sz = ep.big ? 12 : 7;
+        ctx.fillRect(Math.round(ep.x - sz / 2), Math.round(ep.y - sz / 2), sz, sz);
       }
 
       for (const m of eng.meteors) {
