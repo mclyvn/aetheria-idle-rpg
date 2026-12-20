@@ -733,6 +733,13 @@ body {
   box-shadow: inset 2px 2px 0 #7c58bf, inset -2px -2px 0 #26193d;
 }
 
+.world-tier-bar {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
 .world-map-wrap {
   background: #0d1018;
   border: 2px solid #353e59;
