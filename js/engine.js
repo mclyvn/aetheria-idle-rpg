@@ -47,6 +47,7 @@ window.Aetheria = window.Aetheria || {};
       },
       pet: { unlocked: false, lv: 1 },
       talents: { atk: 0, hp: 0, gold: 0, luck: 0, slotPower: 0, startStage: 0 },
+      bestiary: {},
       dungeonKeys: { goldVault: 2, forgeCrypt: 2, bossRush: 2 },
       keyRegenTimer: 120,
       lastSaved: Date.now()
@@ -78,6 +79,7 @@ window.Aetheria = window.Aetheria || {};
       this.particles = [];
       this.floatTexts = [];
       this.projectiles = [];
+      this.enemyProjectiles = [];
       this.lightningBolts = [];
       this.meteors = [];
       this.whirlwindFlash = 0;
@@ -89,6 +91,8 @@ window.Aetheria = window.Aetheria || {};
       this.worldSpawns = [];
       this.worldSpawnTimer = 22;
       this.worldScoutCd = 0;
+      this.worldBoss = this.createWorldBossState(0);
+      this.worldBossTick = 0;
       this.onLog = null;
       this.onUiDirty = null;
       this.pendingOffline = null;
@@ -432,9 +436,10 @@ window.Aetheria = window.Aetheria || {};
       }
 
       const leaderCls = ns.CLASSES_DATA[(s.party && s.party[0] && s.party[0].classId) || 'warrior'] || ns.CLASSES_DATA.warrior;
+      const bestiaryMult = 1 + this.getBestiaryMasteryCount() * 0.01;
 
-      atk = atk * (1 + atkPct / 100) * talentAtkMult * bldAtkMult * clanStatMult * leaderCls.atkScale;
-      maxHp = maxHp * (1 + hpPct / 100) * talentHpMult * bldHpMult * clanStatMult * leaderCls.hpScale;
+      atk = atk * (1 + atkPct / 100) * talentAtkMult * bldAtkMult * clanStatMult * leaderCls.atkScale * bestiaryMult;
+      maxHp = maxHp * (1 + hpPct / 100) * talentHpMult * bldHpMult * clanStatMult * leaderCls.hpScale * bestiaryMult;
       aspd = Math.max(0.4, aspd + (leaderCls.aspdBonus || 0));
       critRate += leaderCls.critBonus || 0;
       const maxMp = Math.round((100 + (s.statLv.mp || 0) * 15 + (bld.crystalShrine || 0) * 15) * (1 + (clanLv - 1) * 0.08));
@@ -667,6 +672,49 @@ window.Aetheria = window.Aetheria || {};
       return merges;
     }
 
+    createWorldBossState(idx) {
+      const cfg = ns.WORLD_BOSSES[idx % ns.WORLD_BOSSES.length];
+      const scale = Math.max(1, Math.pow(1.12, Math.max(0, this.state.maxStage - 1)));
+      const maxHp = Math.round(cfg.maxHpBase * scale);
+      return {
+        bossIdx: idx % ns.WORLD_BOSSES.length,
+        id: cfg.id,
+        tplId: cfg.tplId,
+        name: cfg.name,
+        hp: maxHp,
+        maxHp,
+        yourDmg: 0,
+        serverDmg: 0,
+        respawnTimer: 0,
+        raiders: [
+          { name: 'RồngLửa99', dmg: Math.round(maxHp * 0.08) },
+          { name: 'KiếmThánhVN', dmg: Math.round(maxHp * 0.05) },
+          { name: 'PhápSưAether', dmg: Math.round(maxHp * 0.03) }
+        ]
+      };
+    }
+
+    getBestiaryMasteryCount() {
+      const b = this.state.bestiary || {};
+      let cnt = 0;
+      for (const k of Object.keys(b)) {
+        if (b[k] >= 200) cnt++;
+      }
+      return cnt;
+    }
+
+    getBestiaryDmgMult(tplId) {
+      const kills = (this.state.bestiary && this.state.bestiary[tplId]) || 0;
+      if (kills >= 50) return 1.05;
+      if (kills >= 10) return 1.02;
+      return 1.0;
+    }
+
+    getBestiaryLootMult(tplId) {
+      const kills = (this.state.bestiary && this.state.bestiary[tplId]) || 0;
+      return kills >= 50 ? 1.05 : 1.0;
+    }
+
     getActiveWorldConfig() {
       const tier = (this.state.world && this.state.world.mapTier) || 1;
       return ns.WORLD_MAPS.find((w) => w.tier === tier) || ns.WORLD_MAPS[0];
@@ -682,6 +730,7 @@ window.Aetheria = window.Aetheria || {};
 
     spawnWave() {
       this.enemies = [];
+      this.enemyProjectiles = [];
       this.bossTimer = 0;
       const s = this.state;
 
@@ -693,6 +742,9 @@ window.Aetheria = window.Aetheria || {};
       const zone = this.getActiveZone();
       const effStage = this.getEffectiveStage();
       const isBossWave = s.wave === 10 && s.pushMode;
+      const tier = (s.world && s.world.mapTier) || 1;
+      const tierPool = !s.pushMode && ns.WORLD_MONSTER_POOLS[tier] && ns.WORLD_MONSTER_POOLS[tier][zone.id];
+      const mobPool = tierPool || zone.mobs;
 
       if (isBossWave) {
         const bossTpl = ns.ENEMIES[zone.boss];
@@ -704,15 +756,42 @@ window.Aetheria = window.Aetheria || {};
       } else {
         const count = 2 + Math.floor(Math.random() * 2) + (s.wave >= 7 ? 1 : 0);
         for (let i = 0; i < count; i++) {
-          const mobKey = zone.mobs[Math.floor(Math.random() * zone.mobs.length)];
+          const mobKey = mobPool[Math.floor(Math.random() * mobPool.length)];
           const isElite = i === 0 && Math.random() < 0.16;
-          this.spawnEnemy(ns.ENEMIES[mobKey], effStage, false, isElite, i * 56);
+          this.spawnEnemy(ns.ENEMIES[mobKey] || ns.ENEMIES.slime, effStage, false, isElite, i * 56);
         }
       }
       this.markDirty();
     }
 
     spawnDungeonWave() {
+      if (this.dungeon.isWorldBoss) {
+        const wb = this.worldBoss;
+        const tpl = ns.ENEMIES[wb.tplId] || ns.ENEMIES.dragonBoss;
+        const stageRef = Math.max(10, this.state.maxStage + 5);
+        const baseAtk = 6 * Math.pow(1.15, stageRef - 1);
+        this.enemies.push({
+          id: 'world_boss',
+          tplId: tpl.id,
+          name: `🌍 ${wb.name}`,
+          isBoss: true,
+          isWorldBoss: true,
+          fly: true,
+          x: 640,
+          y: this.groundY - 26,
+          hp: wb.hp,
+          maxHp: wb.maxHp,
+          atk: Math.round(baseAtk * tpl.atkMult * 1.15),
+          speed: tpl.speed,
+          atkTimer: 0.8,
+          bossSkillTimer: 7.5,
+          bossSkill: tpl.bossSkill || 'blast',
+          armor: tpl.armor || 0,
+          hitFlash: 0,
+          scale: 5.0
+        });
+        return;
+      }
       const lvCfg = ns.DUNGEON_LEVELS.find((l) => l.lv === (this.dungeon.lv || 1)) || ns.DUNGEON_LEVELS[0];
       const stageRef = Math.max(1, this.state.maxStage + lvCfg.stageBonus);
       if (this.dungeon.id === 'goldVault') {
@@ -726,7 +805,7 @@ window.Aetheria = window.Aetheria || {};
           this.spawnEnemy(ns.ENEMIES[key], stageRef, false, i === 0, i * 55);
         }
       } else if (this.dungeon.id === 'bossRush') {
-        const bosses = ['orcBoss', 'lichBoss', 'dragonBoss'];
+        const bosses = ['orcBoss', 'lichBoss', 'spiderQueen', 'dragonBoss', 'iceKing', 'aetherLord'];
         const pick = bosses[this.dungeon.kills % bosses.length];
         this.spawnEnemy(ns.ENEMIES[pick], Math.max(1, stageRef - 2 + this.dungeon.kills), true, false);
       }
@@ -736,23 +815,32 @@ window.Aetheria = window.Aetheria || {};
       const baseHp = 48 * Math.pow(1.18, stage - 1);
       const baseAtk = 6 * Math.pow(1.15, stage - 1);
       const eliteMult = isElite ? 2.2 : 1;
+      const affix = isElite ? ns.ELITE_AFFIXES[Math.floor(Math.random() * ns.ELITE_AFFIXES.length)] : null;
       const maxHp = Math.round(baseHp * tpl.hpMult * eliteMult);
-      const atk = Math.round(baseAtk * tpl.atkMult * (isElite ? 1.3 : 1));
+      const atk = Math.round(baseAtk * tpl.atkMult * (isElite ? 1.3 : 1) * (affix && affix.atkMult ? affix.atkMult : 1));
+      const spd = Math.round(tpl.speed * (affix && affix.speedMult ? affix.speedMult : 1));
 
       this.enemies.push({
         id: Math.random().toString(36).slice(2),
         tplId: tpl.id,
-        name: (isElite ? 'Tinh Anh ' : '') + tpl.name,
+        name: (affix ? `${affix.icon} ` : isElite ? 'Tinh Anh ' : '') + tpl.name,
         isBoss: !!isBoss,
         isElite: !!isElite,
         isMimic: !!tpl.isMimic,
         fly: !!tpl.fly,
+        ranged: !!tpl.ranged,
+        range: tpl.range || 240,
+        projColor: tpl.projColor || '#ef4444',
+        armor: tpl.armor || 0,
+        affix,
+        bossSkill: tpl.bossSkill || null,
+        bossSkillTimer: isBoss ? 7.5 : 0,
         x: 680 + offsetX + Math.random() * 40,
         y: this.groundY - (tpl.fly ? 26 : 0),
         hp: maxHp,
         maxHp,
         atk,
-        speed: tpl.speed,
+        speed: spd,
         atkTimer: 0.4 + Math.random() * 0.4,
         hitFlash: 0,
         scale: isBoss ? 4.4 : isElite ? 3.4 : 2.8
@@ -871,6 +959,33 @@ window.Aetheria = window.Aetheria || {};
       for (const sk of ns.SKILLS_DATA) {
         const sObj = this.state.skills[sk.id];
         if (sObj.cdLeft > 0) sObj.cdLeft = Math.max(0, sObj.cdLeft - dt);
+      }
+
+      // World Boss shared server simulation tick
+      const wb = this.worldBoss;
+      if (wb.respawnTimer > 0) {
+        wb.respawnTimer = Math.max(0, wb.respawnTimer - rawDt);
+        if (wb.respawnTimer === 0) {
+          this.worldBoss = this.createWorldBossState(wb.bossIdx + 1);
+          this.log(`🌍 Boss Thế Giới mới đã xuất hiện: ${this.worldBoss.name}!`, '#fb7185');
+          this.markDirty();
+        }
+      } else {
+        this.worldBossTick += rawDt;
+        if (this.worldBossTick >= 1.5) {
+          this.worldBossTick = 0;
+          const rIdx = Math.floor(Math.random() * wb.raiders.length);
+          const chip = Math.max(150, Math.round(wb.maxHp * 0.0025));
+          wb.raiders[rIdx].dmg += chip;
+          wb.serverDmg += chip;
+          wb.hp = Math.max(0, wb.hp - chip);
+          if (this.dungeon && this.dungeon.isWorldBoss && this.enemies[0]) {
+            this.enemies[0].hp = wb.hp;
+          }
+          if (wb.hp <= 0) {
+            this.onWorldBossSlain();
+          }
+        }
       }
 
       // Dungeon timer
@@ -1047,31 +1162,64 @@ window.Aetheria = window.Aetheria || {};
         }
       }
 
-      // Enemy attacks
-      for (const e of this.enemies) {
+      // Enemy attacks, ranged AI & Boss special skills
+      for (const e of [...this.enemies]) {
         if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
         const d = e.x - this.heroX;
-        if (d <= meleeRange + (e.isBoss ? 25 : 5)) {
+        const stopDist = e.ranged ? e.range : meleeRange + (e.isBoss ? 25 : 5);
+        if (e.ranged && d > stopDist) {
+          e.x -= e.speed * dt;
+        }
+
+        if (e.isBoss && e.bossSkill) {
+          e.bossSkillTimer -= dt;
+          if (e.bossSkillTimer <= 0) {
+            e.bossSkillTimer = 8.5;
+            if (e.bossSkill === 'summon' && this.enemies.length < 5) {
+              this.spawnEnemy(ns.ENEMIES.skeleton, Math.max(1, this.getEffectiveStage() - 2), false, false, 40);
+              this.spawnEnemy(ns.ENEMIES.skeleton, Math.max(1, this.getEffectiveStage() - 2), false, false, 80);
+              this.addFloatText(e.x, e.y - 60, 'TRIỆU HỒI!', '#c084fc', 18);
+            } else if (e.bossSkill === 'roar') {
+              const heal = Math.round(e.maxHp * 0.08);
+              e.hp = Math.min(e.maxHp, e.hp + heal);
+              this.addFloatText(e.x, e.y - 60, `GẦM VANG +${ns.formatNum(heal)}`, '#fb923c', 18);
+            } else if (e.bossSkill === 'blast') {
+              this.enemyProjectiles.push({ x: e.x - 20, y: e.y - 26, speed: 320, dmg: Math.round(e.atk * 1.45), color: '#f97316', big: true });
+              this.addFloatText(e.x, e.y - 60, 'CẦU NGUYÊN TỐ!', '#f97316', 18);
+            }
+          }
+        }
+
+        if (d <= stopDist + 8) {
           e.atkTimer -= dt;
           if (e.atkTimer <= 0) {
             e.atkTimer = e.isBoss ? 1.15 : 1.45;
-            const rawDmg = e.atk;
-            const mitigation = 100 / (100 + st.def * 1.4);
-            let dmg = Math.max(1, Math.round(rawDmg * mitigation));
-
-            if (this.heroShield > 0) {
-              const absorbed = Math.min(this.heroShield, dmg);
-              this.heroShield -= absorbed;
-              dmg -= absorbed;
-            }
-            if (dmg > 0) {
-              this.heroHp -= dmg;
-              this.addFloatText(this.heroX, this.groundY - 60, `-${ns.formatNum(dmg)}`, '#ff4d5e', 17);
+            if (e.ranged) {
+              this.enemyProjectiles.push({ x: e.x - 16, y: e.y - 20, speed: 290, dmg: e.atk, color: e.projColor || '#a855f7' });
+            } else {
+              const dmgDealt = this.applyDamageToHero(e.atk, st);
+              if (e.affix && e.affix.lifesteal && dmgDealt > 0) {
+                e.hp = Math.min(e.maxHp, e.hp + Math.round(dmgDealt * e.affix.lifesteal));
+              }
               if (this.heroHp <= 0) {
                 this.handleDefeat('Hero đã gục ngã! Tự động lùi về Farm để phục hồi.');
                 return;
               }
             }
+          }
+        }
+      }
+
+      // Enemy projectiles
+      for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+        const ep = this.enemyProjectiles[i];
+        ep.x -= ep.speed * dt;
+        if (ep.x <= this.heroX + 16) {
+          this.applyDamageToHero(ep.dmg, st);
+          this.enemyProjectiles.splice(i, 1);
+          if (this.heroHp <= 0) {
+            this.handleDefeat('Hero đã gục ngã trước đòn tầm xa!');
+            return;
           }
         }
       }
@@ -1164,17 +1312,40 @@ window.Aetheria = window.Aetheria || {};
       return Math.round(sum / 4);
     }
 
+    applyDamageToHero(rawDmg, st) {
+      const mitigation = 100 / (100 + st.def * 1.4);
+      let dmg = Math.max(1, Math.round(rawDmg * mitigation));
+      if (this.heroShield > 0) {
+        const absorbed = Math.min(this.heroShield, dmg);
+        this.heroShield -= absorbed;
+        dmg -= absorbed;
+      }
+      if (dmg > 0) {
+        this.heroHp -= dmg;
+        this.addFloatText(this.heroX, this.groundY - 60, `-${ns.formatNum(dmg)}`, '#ff4d5e', 17);
+      }
+      return dmg;
+    }
+
     hitEnemy(enemy, mult, st, silent = false) {
       if (!enemy || enemy.hp <= 0) return;
       const isCrit = Math.random() * 100 < st.critRate;
-      let dmg = st.atk * mult * (0.92 + Math.random() * 0.16);
+      let dmg = st.atk * mult * (0.92 + Math.random() * 0.16) * this.getBestiaryDmgMult(enemy.tplId);
       if (isCrit) dmg *= st.critDmg / 100;
       if (enemy.isBoss && st.bossDmgPct > 0) dmg *= 1 + st.bossDmgPct / 100;
+      if (enemy.armor) dmg *= 1 - enemy.armor;
+      if (enemy.affix && enemy.affix.dmgTakenMult) dmg *= enemy.affix.dmgTakenMult;
       dmg = Math.max(1, Math.round(dmg));
 
       enemy.hp -= dmg;
       enemy.hitFlash = 0.09;
       this.dpsWindow.push({ t: this.simTime, dmg });
+
+      if (enemy.isWorldBoss) {
+        this.worldBoss.hp = Math.max(0, this.worldBoss.hp - dmg);
+        this.worldBoss.yourDmg += dmg;
+        enemy.hp = this.worldBoss.hp;
+      }
 
       if (st.lifesteal > 0) {
         this.heroHp = Math.min(st.maxHp, this.heroHp + dmg * (st.lifesteal / 100));
@@ -1203,6 +1374,16 @@ window.Aetheria = window.Aetheria || {};
     onEnemyKilled(enemy, st) {
       const idx = this.enemies.indexOf(enemy);
       if (idx !== -1) this.enemies.splice(idx, 1);
+
+      if (enemy.isWorldBoss) {
+        this.onWorldBossSlain();
+        return;
+      }
+
+      if (enemy.tplId && !enemy.isMimic) {
+        this.state.bestiary = this.state.bestiary || {};
+        this.state.bestiary[enemy.tplId] = (this.state.bestiary[enemy.tplId] || 0) + 1;
+      }
 
       const lvCfg = this.dungeon
         ? ns.DUNGEON_LEVELS.find((l) => l.lv === (this.dungeon.lv || 1)) || ns.DUNGEON_LEVELS[0]
@@ -1715,8 +1896,54 @@ window.Aetheria = window.Aetheria || {};
       this.spawnWave();
     }
 
+    enterWorldBoss() {
+      if (this.dungeon || this.worldBoss.respawnTimer > 0) return false;
+      this.dungeon = { id: 'worldBoss', lv: 4, timeLeft: 30, kills: 0, isWorldBoss: true };
+      this.bossTimer = 0;
+      this.log(`🌍 Tham chiến Boss Thế Giới: ${this.worldBoss.name} (30s)!`, '#fb7185');
+      this.spawnWave();
+      this.markDirty();
+      return true;
+    }
+
+    onWorldBossSlain() {
+      const wb = this.worldBoss;
+      if (wb.respawnTimer > 0) return;
+      wb.hp = 0;
+      wb.respawnTimer = 45;
+      if (wb.yourDmg > 0) {
+        const shardsGain = 2 + Math.floor(wb.yourDmg / Math.max(1, wb.maxHp * 0.05));
+        this.state.shards += shardsGain;
+        this.state.cores += 6;
+        const item = this.generateItem(Math.max(5, this.state.maxStage), 3);
+        this.receiveItem(item);
+        ns.Audio.rareLoot();
+        this.log(`🏆 Server đã hạ gục ${wb.name}! Bạn nhận +${shardsGain}🌟 +6🔮 +${item.name}!`, '#ffd447');
+      } else {
+        this.log(`🌍 Server đã hạ gục ${wb.name}! Boss mới xuất hiện sau 45s.`, '#9aa5c4');
+      }
+      if (this.dungeon && this.dungeon.isWorldBoss) {
+        this.dungeon = null;
+        this.spawnWave();
+      }
+      this.markDirty();
+    }
+
     exitDungeon(completed) {
       if (!this.dungeon) return;
+      if (this.dungeon.isWorldBoss) {
+        const dmg = this.worldBoss.yourDmg;
+        if (dmg > 0) {
+          const goldGain = Math.max(100, Math.round(dmg * 0.05));
+          this.state.gold += goldGain;
+          this.state.dust += 15;
+          this.log(`🌍 Kết thúc lượt đánh Boss Thế Giới! Gây ${ns.formatNum(dmg)} ST (+${ns.formatNum(goldGain)}🪙 +15✨)`, '#ffd447');
+        }
+        this.dungeon = null;
+        if (this.heroHp <= 0) this.heroHp = Math.max(1, Math.round(this.getStats().maxHp * 0.1));
+        this.spawnWave();
+        return;
+      }
       const cfg = ns.DUNGEONS_DATA.find((d) => d.id === this.dungeon.id);
       this.log(
         `${completed ? '✅ Hoàn thành' : '🚪 Rời'} ${cfg.name}! Hạ được ${this.dungeon.kills} mục tiêu.`,
@@ -1897,7 +2124,8 @@ window.Aetheria = window.Aetheria || {};
         party: Array.isArray(parsed.party) && parsed.party.length === 4 ? parsed.party : base.party,
         consumables: { ...base.consumables, ...(parsed.consumables || {}) },
         buffs: { ...base.buffs, ...(parsed.buffs || {}) },
-        allyBuffCds: { ...base.allyBuffCds, ...(parsed.allyBuffCds || {}) }
+        allyBuffCds: { ...base.allyBuffCds, ...(parsed.allyBuffCds || {}) },
+        bestiary: { ...base.bestiary, ...(parsed.bestiary || {}) }
       };
     }
 
