@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aetheria-rpg-v8';
+const CACHE_NAME = 'aetheria-rpg-v9';
 const ASSETS = [
   './',
   './index.html',
