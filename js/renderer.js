@@ -100,6 +100,53 @@ window.Aetheria = window.Aetheria || {};
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
       }
 
+      // Camp scene (Tent + Campfire + Warm Glow) when resting
+      if (eng.state.restingAtCamp) {
+        const tentX = eng.heroX - 96;
+        const fireX = eng.heroX + 76;
+        const gy = eng.groundY;
+        const flicker = Math.sin(eng.simTime * 14) * 3;
+
+        // Warm campfire aura
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
+        ctx.beginPath();
+        ctx.arc(fireX, gy - 14, 54 + flicker, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pixel Tent
+        ctx.fillStyle = '#7c4a2d';
+        ctx.beginPath();
+        ctx.moveTo(tentX - 38, gy);
+        ctx.lineTo(tentX, gy - 54);
+        ctx.lineTo(tentX + 38, gy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#9a5f3c';
+        ctx.beginPath();
+        ctx.moveTo(tentX, gy - 54);
+        ctx.lineTo(tentX + 38, gy);
+        ctx.lineTo(tentX + 8, gy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#1e1b29';
+        ctx.fillRect(tentX - 9, gy - 26, 18, 26);
+
+        // Campfire logs & animated pixel flames
+        ctx.fillStyle = '#5c341d';
+        ctx.fillRect(fireX - 12, gy - 6, 24, 6);
+        ctx.fillStyle = '#ea580c';
+        ctx.fillRect(fireX - 8, gy - 20 - flicker * 0.5, 16, 14 + flicker * 0.5);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(fireX - 4, gy - 16 - flicker * 0.7, 8, 10 + flicker * 0.7);
+
+        // Camp status banner
+        ctx.font = 'bold 16px VT323, monospace';
+        ctx.fillStyle = '#4ade80';
+        ctx.textAlign = 'center';
+        ctx.fillText('⛺ TRẠI NGHỈ • HỒI HP & MP x2 (AN TOÀN)', w / 2, 42);
+        ctx.textAlign = 'left';
+      }
+
       // Loot drops on ground
       for (const d of eng.drops) {
         this.drawDrop(ctx, d);
