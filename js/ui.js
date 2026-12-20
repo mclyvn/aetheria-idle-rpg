@@ -54,6 +54,7 @@ window.Aetheria = window.Aetheria || {};
         curCrystal: $('cur-crystal'),
         statDps: $('stat-dps'),
         btnMode: $('btn-mode-toggle'),
+        btnCamp: $('btn-camp-toggle'),
         btnRetryBoss: $('btn-retry-boss'),
         btnSpeed: $('btn-speed'),
         btnSound: $('btn-sound'),
@@ -123,6 +124,12 @@ window.Aetheria = window.Aetheria || {};
       this.el.hudClanPill.addEventListener('click', () => {
         this.switchTab('clan');
       });
+      if (this.el.btnCamp) {
+        this.el.btnCamp.addEventListener('click', () => {
+          this.eng.toggleCamp();
+          this.dirty = true;
+        });
+      }
 
       document.getElementById('btn-open-bestiary').addEventListener('click', () => {
         this.openBestiaryModal();
@@ -425,12 +432,20 @@ window.Aetheria = window.Aetheria || {};
       const resCfg = zone && zone.resource ? ns.GATHER_RESOURCES[zone.resource] : null;
       const ws = s.world || { mapTier: 1, heroX: 1380, heroY: 1100 };
       const effLv = this.eng.getEffectiveStage();
-      this.el.zoneName.textContent = `${zone.icon || ''} ${zone.name}${resCfg ? ' (' + resCfg.icon + ')' : ''}`;
-      this.el.stageLabel.textContent = !s.pushMode && s.farmMapId
+      this.el.zoneName.textContent = s.restingAtCamp
+        ? '⛺ Trại Nghỉ (An Toàn)'
+        : `${zone.icon || ''} ${zone.name}${resCfg ? ' (' + resCfg.icon + ')' : ''}`;
+      this.el.stageLabel.textContent = s.restingAtCamp
+        ? `Đang nghỉ ngơi • Hồi HP & MP x2 (${ns.formatNum(this.eng.getStats().hpRegen)}/s)`
+        : !s.pushMode && s.farmMapId
         ? `Thám Hiểm Lv.${effLv} (${Math.round(ws.heroX)}, ${Math.round(ws.heroY)}) • Wave ${s.wave}/9`
         : `Ải ${s.stage} — Wave ${s.wave}/10`;
       this.el.waveBar.style.width = `${(s.wave / 10) * 100}%`;
 
+      if (this.el.btnCamp) {
+        this.el.btnCamp.textContent = s.restingAtCamp ? '⚔️ XUẤT TRẬN' : '⛺ TRẠI NGHỈ';
+        this.el.btnCamp.className = `pixel-btn ${s.restingAtCamp ? 'btn-push' : 'btn-farm'}`;
+      }
       this.el.btnMode.textContent = s.pushMode ? 'VƯỢT ẢI' : 'CÀY ĐỒ';
       this.el.btnMode.className = `pixel-btn ${s.pushMode ? 'btn-push' : 'btn-farm'}`;
       if (s.bossFailed && !s.pushMode) {
