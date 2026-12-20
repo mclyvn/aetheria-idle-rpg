@@ -984,3 +984,120 @@ body {
 
 .compare-up { color: var(--hp-green); }
 .compare-down { color: var(--hp-red); }
+
+/* FORGE, GEMS, RESOURCES & SKILL TREE */
+.forge-panel, .gem-panel, .skill-tree-panel {
+  background: #141824;
+  border: 2px solid #2d354d;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forge-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.forge-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  border-top: 1px dashed #2d354d;
+  padding-top: 6px;
+}
+
+.resources-bag {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 5px;
+}
+
+.res-chip {
+  background: #161a28;
+  border: 1px solid #2e3750;
+  padding: 4px 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+}
+
+.gem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #161a28;
+  border: 1px solid #2e3750;
+  padding: 6px 8px;
+}
+
+.socket-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.socket-pill {
+  background: #0d1018;
+  border: 1px dashed #475569;
+  padding: 3px 7px;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.socket-pill.filled {
+  border-style: solid;
+  border-color: #38bdf8;
+}
+
+.skill-sp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #1b2234;
+  border: 1px solid #353e59;
+  padding: 6px 8px;
+}
+
+.skill-branch-card {
+  background: #161a28;
+  border: 2px solid #2d354d;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skill-branch-title {
+  font-size: 17px;
+  font-weight: bold;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.skill-node-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px dashed #252c40;
+  padding-top: 5px;
+}
+
+.badge.hidden {
+  display: none;
+}
