@@ -841,6 +841,43 @@ body {
   flex: 1;
 }
 
+.bestiary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.bestiary-card {
+  background: #151926;
+  border: 2px solid #353e59;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bestiary-sprite {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #0d1018;
+  border: 1px solid #3c4663;
+  padding: 2px;
+}
+
+.wb-hp-bar {
+  position: relative;
+  height: 16px;
+  background: #1f0d14;
+  border: 2px solid #000;
+}
+
+.wb-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #dc2626, #f97316);
+}
+
 .inv-item-power {
   font-size: 14px;
   color: var(--gold);
