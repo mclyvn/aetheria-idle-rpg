@@ -73,11 +73,12 @@ window.Aetheria = window.Aetheria || {};
       }
 
       if (best) return best;
+      const tier = (this.eng.state.world && this.eng.state.world.mapTier) || 1;
       return {
         type: 'ground',
         x: Math.max(40, Math.min(ns.WORLD_WIDTH - 40, pt.x)),
         y: Math.max(40, Math.min(ns.WORLD_HEIGHT - 40, pt.y)),
-        biome: ns.getWorldBiome(pt.x, pt.y)
+        biome: ns.getWorldBiome(pt.x, pt.y, tier)
       };
     }
 
@@ -86,7 +87,9 @@ window.Aetheria = window.Aetheria || {};
       const w = this.canvas.width;
       const h = this.canvas.height;
       const s = this.eng.state;
-      const ws = s.world || { heroX: 620, heroY: 500, targetX: 620, targetY: 500 };
+      const ws = s.world || { mapTier: 1, heroX: 1380, heroY: 1100, targetX: 1380, targetY: 1100 };
+      const mapTier = ws.mapTier || 1;
+      const worldCfg = ns.WORLD_MAPS.find((x) => x.tier === mapTier) || ns.WORLD_MAPS[0];
 
       this.clampCam();
       ctx.imageSmoothingEnabled = false;
@@ -102,7 +105,7 @@ window.Aetheria = window.Aetheria || {};
         for (let c = startCol; c <= endCol; c++) {
           const wx = c * tile + 20;
           const wy = r * tile + 20;
-          const biome = ns.getWorldBiome(wx, wy);
+          const biome = ns.getWorldBiome(wx, wy, mapTier);
           const pal = BIOME_PALETTE[biome];
           const sx = c * tile - this.camX;
           const sy = r * tile - this.camY;
@@ -212,7 +215,22 @@ window.Aetheria = window.Aetheria || {};
         ctx.fillText('HERO', hx, hy + 22);
       }
 
-      // Minimap (top-right)
+      // Minimap (top-right) & World Tier badge (top-left)
+      if (worldCfg.tint) {
+        ctx.fillStyle = worldCfg.tint;
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.fillStyle = 'rgba(10, 12, 20, 0.85)';
+      ctx.fillRect(8, 8, 215, 22);
+      ctx.strokeStyle = '#4d587a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8, 8, 215, 22);
+      ctx.font = '15px "VT323", monospace';
+      ctx.fillStyle = '#ffd447';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${worldCfg.icon} ${worldCfg.name} (Lv.${worldCfg.minLv}-${worldCfg.maxLv})`, 14, 19);
+
       this.drawMinimap(ctx, w, ws);
     }
 
