@@ -176,9 +176,34 @@ window.Aetheria = window.Aetheria || {};
         ctx.fillRect(e.x - 16, eng.groundY - 2, 32, 6);
 
         if (e.isElite) {
-          ctx.strokeStyle = e.affix ? e.affix.color : 'rgba(250, 204, 21, 0.75)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(e.x - 24, e.y - e.scale * 12 + bob, 48, e.scale * 12);
+          const auraColor = e.eliteTier ? e.eliteTier.color : '#4ade80';
+          const tier = e.eliteTier ? e.eliteTier.tier : 1;
+          const cx = e.x;
+          const cy = e.y - e.scale * 6 + bob;
+          const pulse = 24 + tier * 4 + Math.sin(eng.simTime * 6) * 3;
+
+          ctx.save();
+          ctx.fillStyle = auraColor + '28';
+          ctx.beginPath();
+          ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = auraColor;
+          ctx.lineWidth = tier >= 2 ? 3 : 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (tier >= 2) {
+            for (let k = 0; k < tier + 1; k++) {
+              const ang = eng.simTime * 3 + (k * Math.PI * 2) / (tier + 1);
+              const ox = Math.round(cx + Math.cos(ang) * (pulse + 3));
+              const oy = Math.round(cy + Math.sin(ang) * (pulse + 3));
+              ctx.fillStyle = auraColor;
+              ctx.fillRect(ox - 2, oy - 2, 4, 4);
+            }
+          }
+          ctx.restore();
         }
 
         ns.drawSprite(ctx, e.tplId, e.x, e.y + bob, e.scale, true, e.hitFlash > 0);
