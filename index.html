@@ -130,7 +130,7 @@
           <button class="tab-btn" data-tab="gear">🎒 Đồ <span id="inv-badge" class="badge">0</span></button>
           <button class="tab-btn" data-tab="maps">🗺️ World Map</button>
           <button class="tab-btn" data-tab="clan">🏴 Clan</button>
-          <button class="tab-btn" data-tab="skills">⚡ Skill</button>
+          <button class="tab-btn" data-tab="skills">⚡ Skill <span id="sp-badge" class="badge hidden">0</span></button>
           <button class="tab-btn" data-tab="rebirth">🌌 C.Sinh</button>
         </nav>
 
@@ -166,12 +166,12 @@
             <div id="potions-shop-list" class="upgrade-list"></div>
           </div>
 
-          <!-- TAB 2: GEAR & INVENTORY -->
+          <!-- TAB 2: GEAR, FORGE, GEMS & RESOURCES -->
           <div id="tab-gear" class="tab-pane">
             <div class="pane-header">
-              <h3>Trang Bị & Gộp Đồ</h3>
+              <h3>Trang Bị Đang Mặc</h3>
               <div class="gear-actions">
-                <button id="btn-merge-all" class="pixel-btn btn-xs btn-shard" title="Gộp tất cả cặp trang bị giống nhau">🔀 Gộp Tất Cả</button>
+                <button id="btn-merge-all" class="pixel-btn btn-xs btn-shard hidden" title="Gộp tất cả cặp trang bị giống nhau">🔀 Gộp</button>
                 <button id="btn-equip-best" class="pixel-btn btn-xs btn-push">Mặc Mạnh Nhất</button>
                 <button id="btn-salvage-all" class="pixel-btn btn-xs btn-danger">Rã Đồ Thường</button>
               </div>
@@ -179,7 +179,25 @@
 
             <div class="equipped-grid" id="equipped-slots"></div>
 
-            <div class="filter-bar">
+            <div class="pane-header mt-12">
+              <h3>🔨 Lò Rèn Trang Bị (Cố Định + Dòng Ngẫu Nhiên)</h3>
+              <span id="forge-skill-badge" class="hint-text"></span>
+            </div>
+            <div id="forge-panel" class="forge-panel"></div>
+
+            <div class="pane-header mt-12">
+              <h3>💎 Kho Ngọc & Tinh Luyện</h3>
+              <span id="gem-skill-badge" class="hint-text"></span>
+            </div>
+            <div id="gem-panel" class="gem-panel"></div>
+
+            <div class="pane-header mt-12">
+              <h3>📦 Túi Tài Nguyên</h3>
+              <span class="hint-text">Rớt theo Quái & Khu Vực</span>
+            </div>
+            <div id="resources-bag" class="resources-bag"></div>
+
+            <div class="filter-bar mt-8">
               <label for="auto-salvage-select">Tự động phân giải dưới:</label>
               <select id="auto-salvage-select" class="pixel-select">
                 <option value="0">Tắt (Giữ hết)</option>
@@ -192,7 +210,7 @@
 
             <div class="inv-header">
               <span>Túi Đồ (<span id="inv-count">0</span>/<span id="inv-cap">30</span>)</span>
-              <span class="hint-text">Gộp 2 đồ cùng Loại + Độ hiếm + ★ để tăng +35% chỉ số</span>
+              <span class="hint-text">Bấm vào trang bị để Nâng Cấp (+Lv) & Khảm Ngọc 💎</span>
             </div>
             <div id="inventory-grid" class="inventory-grid"></div>
           </div>
@@ -255,9 +273,15 @@
             <div id="clan-members-list" class="upgrade-list"></div>
           </div>
 
-          <!-- TAB 3: SKILLS & PET -->
+          <!-- TAB 4: SKILLS, SKILL TREE & PET -->
           <div id="tab-skills" class="tab-pane">
             <div class="pane-header">
+              <h3>🌳 Bảng Điểm Kỹ Năng (Skill Points)</h3>
+              <span id="hero-lv-summary" class="hint-text"></span>
+            </div>
+            <div id="skill-tree-panel" class="skill-tree-panel"></div>
+
+            <div class="pane-header mt-12">
               <h3>Kỹ Năng Chủ Động</h3>
               <span class="hint-text">Dùng Tinh Hạch 🔮 để nâng cấp</span>
             </div>
