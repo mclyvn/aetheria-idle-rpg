@@ -811,21 +811,34 @@ window.Aetheria = window.Aetheria || {};
       }
     }
 
+    rollEliteTier() {
+      const total = ns.ELITE_TIERS.reduce((a, b) => a + b.weight, 0);
+      let r = Math.random() * total;
+      for (const t of ns.ELITE_TIERS) {
+        r -= t.weight;
+        if (r <= 0) return t;
+      }
+      return ns.ELITE_TIERS[0];
+    }
+
     spawnEnemy(tpl, stage, isBoss, isElite, offsetX = 0) {
       const baseHp = 48 * Math.pow(1.18, stage - 1);
       const baseAtk = 6 * Math.pow(1.15, stage - 1);
-      const eliteMult = isElite ? 2.2 : 1;
+      const eliteTier = isElite ? this.rollEliteTier() : null;
+      const eliteMult = eliteTier ? eliteTier.hpMult : 1;
       const affix = isElite ? ns.ELITE_AFFIXES[Math.floor(Math.random() * ns.ELITE_AFFIXES.length)] : null;
       const maxHp = Math.round(baseHp * tpl.hpMult * eliteMult);
-      const atk = Math.round(baseAtk * tpl.atkMult * (isElite ? 1.3 : 1) * (affix && affix.atkMult ? affix.atkMult : 1));
+      const atk = Math.round(baseAtk * tpl.atkMult * (eliteTier ? eliteTier.atkMult : 1) * (affix && affix.atkMult ? affix.atkMult : 1));
       const spd = Math.round(tpl.speed * (affix && affix.speedMult ? affix.speedMult : 1));
 
       this.enemies.push({
         id: Math.random().toString(36).slice(2),
         tplId: tpl.id,
-        name: (affix ? `${affix.icon} ` : isElite ? 'Tinh Anh ' : '') + tpl.name,
+        name: (eliteTier ? `[${eliteTier.name}] ` : '') + (affix ? `${affix.icon} ` : '') + tpl.name,
         isBoss: !!isBoss,
         isElite: !!isElite,
+        eliteTier,
+        eliteSkillTimer: isElite ? 5.0 : 0,
         isMimic: !!tpl.isMimic,
         fly: !!tpl.fly,
         ranged: !!tpl.ranged,
@@ -843,7 +856,7 @@ window.Aetheria = window.Aetheria || {};
         speed: spd,
         atkTimer: 0.4 + Math.random() * 0.4,
         hitFlash: 0,
-        scale: isBoss ? 4.4 : isElite ? 3.4 : 2.8
+        scale: isBoss ? 4.4 : eliteTier ? 3.1 + eliteTier.tier * 0.25 : 2.8
       });
     }
 
@@ -1190,6 +1203,35 @@ window.Aetheria = window.Aetheria || {};
           }
         }
 
+        if (e.isElite && e.affix && d <= stopDist + 80) {
+          e.eliteSkillTimer -= dt;
+          if (e.eliteSkillTimer <= 0) {
+            e.eliteSkillTimer = 5.5;
+            if (e.affix.id === 'berserk') {
+              this.spawnSparks(this.heroX, this.groundY - 24, '#ef4444', 8);
+              this.applyDamageToHero(Math.round(e.atk * 1.55), st);
+              this.addFloatText(e.x, e.y - 50, '🔥 BÙNG NỔ LỬA!', '#ef4444', 17);
+            } else if (e.affix.id === 'stone') {
+              const heal = Math.round(e.maxHp * 0.1);
+              e.hp = Math.min(e.maxHp, e.hp + heal);
+              this.addFloatText(e.x, e.y - 50, `🛡️ ĐỊA CHẤN +${ns.formatNum(heal)}`, '#94a3b8', 16);
+            } else if (e.affix.id === 'swift') {
+              this.spawnSparks(this.heroX, this.groundY - 24, '#facc15', 6);
+              this.applyDamageToHero(Math.round(e.atk * 0.85), st);
+              this.applyDamageToHero(Math.round(e.atk * 0.85), st);
+              this.addFloatText(e.x, e.y - 50, '⚡ LIÊN KÍCH SẤM!', '#facc15', 17);
+            } else if (e.affix.id === 'vamp') {
+              const vDmg = this.applyDamageToHero(Math.round(e.atk * 1.3), st);
+              e.hp = Math.min(e.maxHp, e.hp + Math.round(vDmg * 0.5));
+              this.addFloatText(e.x, e.y - 50, '🩸 HUYẾT TIỄN!', '#c084fc', 17);
+            }
+            if (this.heroHp <= 0) {
+              this.handleDefeat('Hero đã gục ngã trước kỹ năng Tinh Anh!');
+              return;
+            }
+          }
+        }
+
         if (d <= stopDist + 8) {
           e.atkTimer -= dt;
           if (e.atkTimer <= 0) {
@@ -1431,7 +1473,8 @@ window.Aetheria = window.Aetheria || {};
 
       const dropChance = enemy.isBoss ? 1.0 : enemy.isElite ? 0.65 : 0.24;
       if (Math.random() < dropChance) {
-        const minRar = Math.max(enemy.isBoss ? 2 : 0, worldCfg ? worldCfg.minRarity : 0);
+        const eliteMinRar = enemy.eliteTier ? enemy.eliteTier.minRarity : 0;
+        const minRar = Math.max(enemy.isBoss ? 2 : 0, eliteMinRar, worldCfg ? worldCfg.minRarity : 0);
         const item = this.generateItem(stageRef, minRar);
         this.spawnDrop(enemy.x, enemy.y - 16, 'item', item);
       }
