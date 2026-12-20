@@ -34,24 +34,46 @@ window.Aetheria = window.Aetheria || {};
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, eng.groundY);
 
-      // Pixel stars / moon
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      for (let i = 0; i < 24; i++) {
-        const sx = ((i * 97 - Math.floor(eng.worldScroll * 0.08)) % w + w) % w;
-        const sy = 20 + ((i * 53) % 140);
-        ctx.fillRect(sx, sy, 3, 3);
+      // Twinkling pixel stars & glowing moon
+      for (let i = 0; i < 28; i++) {
+        const sx = ((i * 97 - Math.floor(eng.worldScroll * 0.06)) % w + w) % w;
+        const sy = 16 + ((i * 53) % 135);
+        const tw = 0.2 + 0.35 * Math.abs(Math.sin(eng.simTime * 2 + i));
+        ctx.fillStyle = `rgba(255,255,255,${tw.toFixed(2)})`;
+        ctx.fillRect(sx, sy, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
       }
-      ctx.fillStyle = 'rgba(255, 240, 190, 0.22)';
+      ctx.fillStyle = 'rgba(255, 240, 190, 0.08)';
+      ctx.beginPath();
+      ctx.arc(w - 92, 54, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 240, 190, 0.28)';
       ctx.fillRect(w - 110, 36, 36, 36);
+      ctx.fillStyle = 'rgba(255, 255, 235, 0.45)';
+      ctx.fillRect(w - 104, 42, 16, 16);
 
-      // Parallax Hills & Map Props
+      // Far Parallax Mountain Silhouettes
+      ctx.fillStyle = 'rgba(10, 14, 28, 0.35)';
+      const farSpan = 220;
+      const farOff = Math.floor(eng.worldScroll * 0.12) % farSpan;
+      for (let x = -farSpan; x < w + farSpan; x += farSpan) {
+        const fx = x - farOff;
+        ctx.beginPath();
+        ctx.moveTo(fx, eng.groundY);
+        ctx.lineTo(fx + 75, eng.groundY - 108);
+        ctx.lineTo(fx + 145, eng.groundY - 62);
+        ctx.lineTo(fx + 190, eng.groundY - 94);
+        ctx.lineTo(fx + farSpan, eng.groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Mid-ground Parallax Hills & Biome Landmarks
       ctx.fillStyle = zone.hillColor;
       const hillSpan = 160;
-      const hillOff = Math.floor(eng.worldScroll * 0.25) % hillSpan;
+      const hillOff = Math.floor(eng.worldScroll * 0.28) % hillSpan;
       for (let x = -hillSpan; x < w + hillSpan; x += hillSpan) {
         const hx = x - hillOff;
         if (zone.id === 'mine') {
-          // Stalactites from ceiling + dark rock pillars
           ctx.fillRect(hx + 20, 0, 24, 52);
           ctx.fillRect(hx + 26, 52, 12, 22);
           ctx.fillRect(hx + 95, 0, 32, 38);
@@ -64,18 +86,22 @@ window.Aetheria = window.Aetheria || {};
         } else if (zone.id === 'forest' || zone.id === 'swamp') {
           ctx.fillRect(hx + 20, eng.groundY - 58, 100, 58);
           ctx.fillRect(hx + 44, eng.groundY - 82, 52, 24);
-          // Pixel trees
           ctx.fillStyle = '#452719';
-          ctx.fillRect(hx + 18, eng.groundY - 34, 8, 34);
+          ctx.fillRect(hx + 18, eng.groundY - 38, 8, 38);
+          ctx.fillRect(hx + 124, eng.groundY - 28, 6, 28);
           ctx.fillStyle = zone.id === 'forest' ? '#1e5e3a' : '#285e4f';
-          ctx.fillRect(hx + 6, eng.groundY - 58, 32, 26);
-          ctx.fillRect(hx + 12, eng.groundY - 74, 20, 16);
+          ctx.fillRect(hx + 6, eng.groundY - 62, 32, 26);
+          ctx.fillRect(hx + 12, eng.groundY - 78, 20, 16);
+          ctx.fillStyle = zone.id === 'forest' ? '#2e7d4f' : '#357a67';
+          ctx.fillRect(hx + 114, eng.groundY - 48, 26, 20);
           ctx.fillStyle = zone.hillColor;
         } else if (zone.id === 'crystal') {
           ctx.fillRect(hx + 20, eng.groundY - 58, 100, 58);
-          ctx.fillStyle = '#60a5fa';
+          ctx.fillStyle = '#38bdf8';
           ctx.fillRect(hx + 14, eng.groundY - 44, 10, 44);
-          ctx.fillRect(hx + 16, eng.groundY - 56, 6, 12);
+          ctx.fillRect(hx + 16, eng.groundY - 58, 6, 14);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(hx + 18, eng.groundY - 50, 2, 24);
           ctx.fillStyle = zone.hillColor;
         } else {
           ctx.fillRect(hx + 20, eng.groundY - 58, 100, 58);
@@ -83,11 +109,15 @@ window.Aetheria = window.Aetheria || {};
         }
       }
 
-      // Ground
+      // Ground with crisp 2-tone pixel trim
       ctx.fillStyle = zone.groundTop;
       ctx.fillRect(0, eng.groundY, w, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(0, eng.groundY, w, 3);
       ctx.fillStyle = zone.groundBot;
       ctx.fillRect(0, eng.groundY + 14, w, h - eng.groundY - 14);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(0, eng.groundY + 14, w, 3);
 
       // Scrolling pixel tufts & pebbles
       const tileW = 48;
@@ -197,6 +227,17 @@ window.Aetheria = window.Aetheria || {};
       }
 
       ns.drawSprite(ctx, heroKey, eng.heroX + heroLunge, eng.groundY - heroBob, 3.4, false, false);
+
+      // Melee weapon slash arc VFX
+      if (eng.heroSwingTimer > 0 && !leaderCls.ranged) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(eng.heroX + 26, eng.groundY - 26, 30, -0.95, 0.65);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (eng.heroShield > 0) {
         ctx.strokeStyle = 'rgba(77, 166, 255, 0.8)';
