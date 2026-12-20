@@ -158,20 +158,26 @@ window.Aetheria = window.Aetheria || {};
 
   ns.SKILL_NODES = [
     // Combat (18 SP max)
-    { id: 'combat_might', branch: 'combat', name: 'Cường Lực', icon: '💪', maxRank: 5, desc: '+6% ATK tổng mỗi cấp' },
-    { id: 'combat_vitality', branch: 'combat', name: 'Sinh Lực', icon: '❤️', maxRank: 5, desc: '+6% Max HP & +5% Hồi máu mỗi cấp' },
-    { id: 'combat_precision', branch: 'combat', name: 'Chuẩn Xác', icon: '🎯', maxRank: 4, desc: '+2.5% Tỷ lệ Bạo & +12% ST Bạo mỗi cấp' },
-    { id: 'combat_swiftness', branch: 'combat', name: 'Thần Tốc', icon: '⚡', maxRank: 4, desc: '+4% Tốc Đánh & +6% ST Kỹ năng mỗi cấp' },
+    { id: 'combat_might', branch: 'combat', name: 'Cường Lực', icon: '💪', maxRank: 5, reqHeroLv: 1, reqNode: null, desc: '+6% ATK tổng mỗi cấp' },
+    { id: 'combat_vitality', branch: 'combat', name: 'Sinh Lực', icon: '❤️', maxRank: 5, reqHeroLv: 4, reqNode: { id: 'combat_might', rank: 2 }, desc: '+6% Max HP & +5% Hồi máu mỗi cấp' },
+    { id: 'combat_precision', branch: 'combat', name: 'Chuẩn Xác', icon: '🎯', maxRank: 4, reqHeroLv: 10, reqNode: { id: 'combat_vitality', rank: 2 }, desc: '+2.5% Tỷ lệ Bạo & +12% ST Bạo mỗi cấp' },
+    { id: 'combat_swiftness', branch: 'combat', name: 'Thần Tốc', icon: '⚡', maxRank: 4, reqHeroLv: 18, reqNode: { id: 'combat_precision', rank: 2 }, desc: '+4% Tốc Đánh & +6% ST Kỹ năng mỗi cấp' },
     // Blacksmithing (17 SP max)
-    { id: 'smith_craft', branch: 'smith', name: 'Khai Mở Lò Rèn', icon: '🔨', maxRank: 5, desc: 'Mở khóa rèn đồ phẩm chất cao (Lv.1-5) & +7% chỉ số cố định đồ rèn/cấp' },
-    { id: 'smith_affix', branch: 'smith', name: 'Tôi Luyện Dòng Ẩn', icon: '✨', maxRank: 4, desc: '+15% giá trị dòng ngẫu nhiên & tăng cơ hội thêm dòng khi rèn' },
-    { id: 'smith_upgrade', branch: 'smith', name: 'Bậc Thầy Cường Hóa', icon: '🛡️', maxRank: 4, desc: '+10% tỉ lệ thành công nâng cấp & -10% tài nguyên tiêu hao/cấp' },
-    { id: 'smith_salvage', branch: 'smith', name: 'Tái Chế Tinh Hoa', icon: '♻️', maxRank: 4, desc: '+20% tài nguyên khi rã đồ & +10% cơ hội rèn ra thêm lỗ ngọc' },
+    { id: 'smith_craft', branch: 'smith', name: 'Khai Mở Lò Rèn', icon: '🔨', maxRank: 5, reqHeroLv: 1, reqNode: null, desc: 'Mở khóa rèn đồ phẩm chất cao (Lv.1-5) & +7% chỉ số cố định đồ rèn/cấp' },
+    { id: 'smith_affix', branch: 'smith', name: 'Tôi Luyện Dòng Ẩn', icon: '✨', maxRank: 4, reqHeroLv: 4, reqNode: { id: 'smith_craft', rank: 2 }, desc: '+15% giá trị dòng ngẫu nhiên & tăng cơ hội thêm dòng khi rèn' },
+    { id: 'smith_upgrade', branch: 'smith', name: 'Bậc Thầy Cường Hóa', icon: '🛡️', maxRank: 4, reqHeroLv: 10, reqNode: { id: 'smith_affix', rank: 2 }, desc: '+10% tỉ lệ thành công nâng cấp & -10% tài nguyên tiêu hao/cấp' },
+    { id: 'smith_salvage', branch: 'smith', name: 'Tái Chế Tinh Hoa', icon: '♻️', maxRank: 4, reqHeroLv: 18, reqNode: { id: 'smith_upgrade', rank: 2 }, desc: '+20% tài nguyên khi rã đồ & +10% cơ hội rèn ra thêm lỗ ngọc' },
     // Jewelcrafting (17 SP max)
-    { id: 'gem_unlock', branch: 'gem', name: 'Chế Tác Ngọc', icon: '💠', maxRank: 5, desc: 'Mở khóa tinh luyện Ngọc Cấp 1→5 & +10% hiệu suất chỉ số Ngọc/cấp' },
-    { id: 'gem_socket', branch: 'gem', name: 'Thuật Khảm Ngọc', icon: '🔮', maxRank: 4, desc: '+10% tỉ lệ thành công khi khảm ngọc & giảm rủi ro vỡ ngọc/cấp' },
-    { id: 'gem_polish', branch: 'gem', name: 'Cộng Hưởng Pha Lê', icon: '🌟', maxRank: 4, desc: '+8% chỉ số cộng hưởng trên trang bị đã khảm đủ ngọc mỗi cấp' },
-    { id: 'gem_extract', branch: 'gem', name: 'Khai Khoáng Pha Lê', icon: '⛏️', maxRank: 4, desc: '+15% tỉ lệ rớt Pha Lê & Ngọc thô từ quái mỗi cấp' }
+    { id: 'gem_unlock', branch: 'gem', name: 'Chế Tác Ngọc', icon: '💠', maxRank: 5, reqHeroLv: 1, reqNode: null, desc: 'Mở khóa tinh luyện Ngọc Cấp 1→5 & +10% hiệu suất chỉ số Ngọc/cấp' },
+    { id: 'gem_socket', branch: 'gem', name: 'Thuật Khảm Ngọc', icon: '🔮', maxRank: 4, reqHeroLv: 4, reqNode: { id: 'gem_unlock', rank: 2 }, desc: '+10% tỉ lệ thành công khi khảm ngọc & giảm rủi ro vỡ ngọc/cấp' },
+    { id: 'gem_polish', branch: 'gem', name: 'Cộng Hưởng Pha Lê', icon: '🌟', maxRank: 4, reqHeroLv: 10, reqNode: { id: 'gem_socket', rank: 2 }, desc: '+8% chỉ số cộng hưởng trên trang bị đã khảm đủ ngọc mỗi cấp' },
+    { id: 'gem_extract', branch: 'gem', name: 'Khai Khoáng Pha Lê', icon: '⛏️', maxRank: 4, reqHeroLv: 18, reqNode: { id: 'gem_polish', rank: 2 }, desc: '+15% tỉ lệ rớt Pha Lê & nguyên liệu Tinh Khiết/Hoàn Mỹ mỗi cấp' }
+  ];
+
+  ns.RESOURCE_QUALITIES = [
+    { id: 0, name: 'Thường', short: 'Thường', color: '#d1d5db', mult: 1.0, bonusAffix: 0 },
+    { id: 1, name: 'Tinh Khiết', short: 'Tinh Khiết', color: '#4ade80', mult: 1.18, bonusAffix: 1 },
+    { id: 2, name: 'Hoàn Mỹ', short: 'Hoàn Mỹ', color: '#38bdf8', mult: 1.38, bonusAffix: 2 }
   ];
 
   ns.MAP_TYPES = [
