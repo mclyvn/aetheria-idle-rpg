@@ -12,6 +12,14 @@ window.Aetheria = window.Aetheria || {};
       cores: 0,
       shards: 0,
       gatherRes: { wood: 0, ore: 0, herb: 0, crystal: 0 },
+      resources: {
+        wood: 0, ore: 0, herb: 0, crystal: 0,
+        slimeGel: 0, beastHide: 0, boneShard: 0, emberCore: 0, frostEssence: 0, shadowDust: 0
+      },
+      gems: {},
+      heroLv: 1,
+      heroExp: 0,
+      skillTree: {},
       buildings: { clanHall: 0, lumberCamp: 0, smeltery: 0, alchemyGarden: 0, crystalShrine: 0 },
       clan: { name: 'Hội Aetheria', emblem: '🛡️', level: 1, exp: 0 },
       world: { mapTier: 1, heroX: 1380, heroY: 1100, targetX: 1380, targetY: 1100, biome: 'forest' },
@@ -363,7 +371,9 @@ window.Aetheria = window.Aetheria || {};
         const item = s.equipped[slotId];
         if (!item) continue;
         const slotLv = s.slotEnhance[slotId] || 0;
-        const slotMult = (1 + slotLv * 0.16 * slotTalentMult) * gearBldMult;
+        const upgLv = item.upgradeLv || 0;
+        const upgMult = 1 + upgLv * 0.12;
+        const slotMult = (1 + slotLv * 0.16 * slotTalentMult) * gearBldMult * upgMult;
 
         if (item.mainStat === 'atk') atk += item.mainVal * slotMult;
         else if (item.mainStat === 'hp') maxHp += item.mainVal * slotMult;
@@ -372,16 +382,38 @@ window.Aetheria = window.Aetheria || {};
         else if (item.mainStat === 'critDmg') critDmg += item.mainVal * slotMult;
         else if (item.mainStat === 'goldFind') goldFind += item.mainVal * slotMult;
 
+        const affixUpgMult = 1 + Math.floor(upgLv / 5) * 0.15;
         for (const af of item.affixes) {
-          if (af.key === 'atkPct') atkPct += af.val;
-          else if (af.key === 'hpPct') hpPct += af.val;
-          else if (af.key === 'defFlat') def += af.val;
-          else if (af.key === 'critRate') critRate += af.val;
-          else if (af.key === 'critDmg') critDmg += af.val;
-          else if (af.key === 'aspd') aspd += af.val / 100;
-          else if (af.key === 'lifesteal') lifesteal += af.val;
-          else if (af.key === 'goldFind') goldFind += af.val;
-          else if (af.key === 'lootLuck') lootLuck += af.val;
+          const val = af.val * affixUpgMult;
+          if (af.key === 'atkPct') atkPct += val;
+          else if (af.key === 'hpPct') hpPct += val;
+          else if (af.key === 'defFlat') def += val;
+          else if (af.key === 'critRate') critRate += val;
+          else if (af.key === 'critDmg') critDmg += val;
+          else if (af.key === 'aspd') aspd += val / 100;
+          else if (af.key === 'lifesteal') lifesteal += val;
+          else if (af.key === 'goldFind') goldFind += val;
+          else if (af.key === 'lootLuck') lootLuck += val;
+        }
+
+        // Socketed Gems
+        if (Array.isArray(item.sockets) && item.sockets.length > 0) {
+          const gemEff = this.getGemEfficiency();
+          const maxSock = item.maxSockets || item.sockets.length;
+          const allFilled = maxSock > 0 && item.sockets.filter(Boolean).length >= maxSock;
+          const polishMult = allFilled ? 1 + this.getSkillNodeRank('gem_polish') * 0.08 : 1;
+          for (const sock of item.sockets) {
+            if (!sock) continue;
+            const gCfg = ns.GEMS_DATA.find((g) => g.id === sock.gemId);
+            if (!gCfg) continue;
+            const tierMult = ns.GEM_TIER_MULT[(sock.tier || 1) - 1] || 1;
+            const gVal = gCfg.baseVal * tierMult * gemEff * polishMult;
+            if (gCfg.statKey === 'atk') atk += gVal;
+            else if (gCfg.statKey === 'hp') maxHp += gVal;
+            else if (gCfg.statKey === 'aspd') aspd += gVal / 100;
+            else if (gCfg.statKey === 'critDmg') critDmg += gVal;
+            else if (gCfg.statKey === 'def') def += gVal;
+          }
         }
 
         if (item.special) {
@@ -438,6 +470,17 @@ window.Aetheria = window.Aetheria || {};
       const leaderCls = ns.CLASSES_DATA[(s.party && s.party[0] && s.party[0].classId) || 'warrior'] || ns.CLASSES_DATA.warrior;
       const bestiaryMult = 1 + this.getBestiaryMasteryCount() * 0.01;
 
+      // Combat Skill Tree nodes
+      const skMight = this.getSkillNodeRank('combat_might');
+      const skVit = this.getSkillNodeRank('combat_vitality');
+      const skPrec = this.getSkillNodeRank('combat_precision');
+      const skSwift = this.getSkillNodeRank('combat_swiftness');
+      atkPct += skMight * 6;
+      hpPct += skVit * 6;
+      critRate += skPrec * 2.5;
+      critDmg += skPrec * 12;
+      aspd += skSwift * 0.04;
+
       atk = atk * (1 + atkPct / 100) * talentAtkMult * bldAtkMult * clanStatMult * leaderCls.atkScale * bestiaryMult;
       maxHp = maxHp * (1 + hpPct / 100) * talentHpMult * bldHpMult * clanStatMult * leaderCls.hpScale * bestiaryMult;
       aspd = Math.max(0.4, aspd + (leaderCls.aspdBonus || 0));
@@ -446,7 +489,7 @@ window.Aetheria = window.Aetheria || {};
 
       // Unbuffed full HP recovery: fast at low levels (20s), slower at high levels, max 5 minutes (300s)
       const fullHpSeconds = Math.min(300, 20 + (Math.max(1, s.maxStage) - 1) * 9.5);
-      const baseHpRegen = maxHp / fullHpSeconds;
+      const baseHpRegen = (maxHp / fullHpSeconds) * (1 + skVit * 0.05);
       const baseMpRegen = 2.4 + (s.statLv.mp || 0) * 0.25 + (bld.alchemyGarden || 0) * 0.4;
 
       const hpRegenMult =
@@ -473,7 +516,7 @@ window.Aetheria = window.Aetheria || {};
         goldMult: (1 + goldFind / 100) * talentGoldMult,
         lootLuck,
         bossDmgPct,
-        skillDmgMult: bldSkillMult,
+        skillDmgMult: bldSkillMult * (1 + skSwift * 0.06),
         fullHpSeconds,
         hpRegen: baseHpRegen * hpRegenMult,
         mpRegen: baseMpRegen * mpRegenMult,
@@ -484,18 +527,26 @@ window.Aetheria = window.Aetheria || {};
     getItemPower(item) {
       if (!item) return 0;
       let score = 0;
-      if (item.mainStat === 'atk') score += item.mainVal * 3;
-      else if (item.mainStat === 'hp') score += item.mainVal * 0.6;
-      else if (item.mainStat === 'def') score += item.mainVal * 2.5;
-      else if (item.mainStat === 'aspd') score += item.mainVal * 6;
-      else if (item.mainStat === 'critDmg') score += item.mainVal * 2.5;
-      else if (item.mainStat === 'goldFind') score += item.mainVal * 1.8;
+      const upgMult = 1 + (item.upgradeLv || 0) * 0.12;
+      const mainV = item.mainVal * upgMult;
+      if (item.mainStat === 'atk') score += mainV * 3;
+      else if (item.mainStat === 'hp') score += mainV * 0.6;
+      else if (item.mainStat === 'def') score += mainV * 2.5;
+      else if (item.mainStat === 'aspd') score += mainV * 6;
+      else if (item.mainStat === 'critDmg') score += mainV * 2.5;
+      else if (item.mainStat === 'goldFind') score += mainV * 1.8;
 
       for (const af of item.affixes) {
         score += af.val * 3.5;
       }
+      if (Array.isArray(item.sockets)) {
+        for (const sock of item.sockets) {
+          if (sock) score += 25 * (ns.GEM_TIER_MULT[(sock.tier || 1) - 1] || 1);
+        }
+      }
       score *= 1 + item.rarity * 0.25;
       if (item.special) score *= 1.25;
+      if (item.source === 'forged') score *= 1.1;
       return Math.round(score);
     }
 
@@ -514,56 +565,439 @@ window.Aetheria = window.Aetheria || {};
       return minRarity;
     }
 
-    generateItem(stage, minRarity = 0) {
+    // === HERO LEVEL, EXP & SKILL TREE ===
+    getHeroExpNeeded(lv = this.state.heroLv || 1) {
+      return Math.round(45 * Math.pow(1.22, lv - 1));
+    }
+
+    gainHeroExp(amt) {
+      const s = this.state;
+      s.heroExp = (s.heroExp || 0) + Math.max(1, Math.round(amt));
+      let leveled = false;
+      while (s.heroExp >= this.getHeroExpNeeded(s.heroLv || 1)) {
+        s.heroExp -= this.getHeroExpNeeded(s.heroLv || 1);
+        s.heroLv = (s.heroLv || 1) + 1;
+        leveled = true;
+        const spNow = this.getAvailableSkillPoints();
+        this.log(`⬆️ Hero lên Cấp ${s.heroLv}! Điểm kỹ năng khả dụng: ${spNow} SP`, '#facc15');
+        this.addFloatText(this.heroX, this.groundY - 108, `LEVEL UP! Lv.${s.heroLv}`, '#facc15', 19);
+      }
+      if (leveled) this.markDirty();
+    }
+
+    getMaxSkillPoints() {
+      const lv = this.state.heroLv || 1;
+      return Math.min(ns.MAX_SKILL_POINTS, Math.max(0, lv - 1));
+    }
+
+    getSpentSkillPoints() {
+      const tree = this.state.skillTree || {};
+      let sum = 0;
+      for (const k of Object.keys(tree)) sum += tree[k] || 0;
+      return sum;
+    }
+
+    getAvailableSkillPoints() {
+      return Math.max(0, this.getMaxSkillPoints() - this.getSpentSkillPoints());
+    }
+
+    getSkillNodeRank(nodeId) {
+      return (this.state.skillTree && this.state.skillTree[nodeId]) || 0;
+    }
+
+    upgradeSkillNode(nodeId) {
+      const node = ns.SKILL_NODES.find((n) => n.id === nodeId);
+      if (!node) return false;
+      const cur = this.getSkillNodeRank(nodeId);
+      if (cur >= node.maxRank) return false;
+      if (this.getAvailableSkillPoints() < 1) return false;
+      this.state.skillTree[nodeId] = cur + 1;
+      ns.Audio.upgrade();
+      this.log(`⚡ Nâng [${node.name}] lên Lv.${cur + 1}/${node.maxRank}!`, '#38bdf8');
+      this.markDirty();
+      return true;
+    }
+
+    resetSkillTree() {
+      const spent = this.getSpentSkillPoints();
+      if (spent <= 0) return false;
+      const cost = 100 + spent * 25;
+      if (this.state.gold < cost) return false;
+      this.state.gold -= cost;
+      this.state.skillTree = {};
+      ns.Audio.coin();
+      this.log(`🔄 Đã tẩy toàn bộ ${spent} Điểm Kỹ Năng!`, '#facc15');
+      this.markDirty();
+      return true;
+    }
+
+    // === PROFESSION EFFICIENCY & RATES (FALLBACK IF 0 SP) ===
+    getForgeUnlockRarity() {
+      // 0 SP: up to 1 (Ít Gặp); Lv.1->2, Lv.2->3, Lv.3->4, Lv.4->5, Lv.5->5
+      const r = this.getSkillNodeRank('smith_craft');
+      return Math.min(5, 1 + r);
+    }
+
+    getForgeEfficiency() {
+      // 0 SP: 80% base stat efficiency; +7% per smith_craft rank (up to 115%+)
+      const r = this.getSkillNodeRank('smith_craft');
+      return r === 0 ? 0.80 : 1.0 + r * 0.07;
+    }
+
+    getUpgradeSuccessRate(item) {
+      const lv = (item && item.upgradeLv) || 0;
+      const r = this.getSkillNodeRank('smith_upgrade');
+      // Without smithing: 55% at +0, dropping 4% per level (min 15%)
+      // With smith_upgrade: +10% per rank (up to +40%, capped 98%)
+      const base = Math.max(15, 55 - lv * 4);
+      return Math.min(98, base + r * 10);
+    }
+
+    getUpgradeCostMult() {
+      const r = this.getSkillNodeRank('smith_upgrade');
+      // Without smithing: 1.35x cost; with smith_upgrade: 1.0 - r * 0.10 (down to 0.60x)
+      return r === 0 ? 1.35 : Math.max(0.6, 1.0 - r * 0.1);
+    }
+
+    getGemCraftMaxTier() {
+      const r = this.getSkillNodeRank('gem_unlock');
+      return Math.min(5, 1 + r);
+    }
+
+    getGemEfficiency() {
+      const r = this.getSkillNodeRank('gem_unlock');
+      // Without gem_unlock: 70% gem stat efficiency; with gem_unlock: 100% + 10%/rank
+      return r === 0 ? 0.70 : 1.0 + r * 0.10;
+    }
+
+    getGemSocketSuccessRate() {
+      const r = this.getSkillNodeRank('gem_socket');
+      // Without gem_socket: 50%; with gem_socket: 55% + 10%/rank (up to 95%)
+      return r === 0 ? 50 : Math.min(96, 55 + r * 10);
+    }
+
+    // === EXTENSIBLE RESOURCE HELPERS ===
+    getResourceCount(resId) {
+      if (this.state.resources && this.state.resources[resId] !== undefined) {
+        return this.state.resources[resId];
+      }
+      if (this.state.gatherRes && this.state.gatherRes[resId] !== undefined) {
+        return this.state.gatherRes[resId];
+      }
+      return 0;
+    }
+
+    grantResource(resId, amt) {
+      if (!amt || amt <= 0) return;
+      this.state.resources = this.state.resources || {};
+      this.state.resources[resId] = (this.state.resources[resId] || 0) + amt;
+      if (this.state.gatherRes && this.state.gatherRes[resId] !== undefined) {
+        this.state.gatherRes[resId] = this.state.resources[resId];
+      }
+    }
+
+    canAffordResources(costMap) {
+      if (!costMap) return true;
+      for (const k of Object.keys(costMap)) {
+        if (this.getResourceCount(k) < costMap[k]) return false;
+      }
+      return true;
+    }
+
+    spendResources(costMap) {
+      if (!this.canAffordResources(costMap)) return false;
+      for (const k of Object.keys(costMap)) {
+        const cur = this.getResourceCount(k);
+        const next = Math.max(0, cur - costMap[k]);
+        this.state.resources[k] = next;
+        if (this.state.gatherRes && this.state.gatherRes[k] !== undefined) {
+          this.state.gatherRes[k] = next;
+        }
+      }
+      return true;
+    }
+
+    // === GEAR GENERATION (BASIC MOB DROPS VS FORGED) ===
+    generateItem(stage, minRarity = 0, opts = {}) {
+      const isBasicDrop = opts.isBasicDrop !== undefined ? opts.isBasicDrop : true;
       const st = this.getStats();
-      const rarity = this.rollRarity(st.lootLuck, minRarity);
+      let rarity = this.rollRarity(st.lootLuck, minRarity);
+      if (isBasicDrop) {
+        // Quái chỉ rớt trang bị tương đối cơ bản của lv đó
+        const maxDropRarity = opts.maxRarity !== undefined ? opts.maxRarity : 1;
+        rarity = Math.min(maxDropRarity, rarity);
+      }
       const rarObj = ns.RARITIES[rarity];
-      const slotId = ns.SLOT_ORDER[Math.floor(Math.random() * ns.SLOT_ORDER.length)];
+      const slotId = opts.slotId || ns.SLOT_ORDER[Math.floor(Math.random() * ns.SLOT_ORDER.length)];
       const slotCfg = ns.SLOTS[slotId];
       const tierIdx = Math.min(slotCfg.names.length - 1, Math.floor(rarity * 0.85));
-      const scale = Math.pow(1.13, stage - 1) * rarObj.mult * (0.9 + Math.random() * 0.22);
+      const effMult = opts.effMult || (isBasicDrop ? 0.85 : 1.0);
+      const scale = Math.pow(1.13, stage - 1) * rarObj.mult * effMult * (0.94 + Math.random() * 0.14);
 
       let mainVal = 1;
       if (slotCfg.mainStat === 'atk') mainVal = Math.max(4, Math.round(8 * scale));
       else if (slotCfg.mainStat === 'hp') mainVal = Math.max(25, Math.round(55 * scale));
       else if (slotCfg.mainStat === 'def') mainVal = Math.max(2, Math.round(3.5 * scale));
-      else if (slotCfg.mainStat === 'aspd') mainVal = Math.round((4 + stage * 0.25) * (0.8 + rarity * 0.35));
-      else if (slotCfg.mainStat === 'critDmg') mainVal = Math.round((12 + stage * 0.6) * (0.8 + rarity * 0.45));
-      else if (slotCfg.mainStat === 'goldFind') mainVal = Math.round((10 + stage * 0.9) * (0.8 + rarity * 0.5));
+      else if (slotCfg.mainStat === 'aspd') mainVal = Math.round((4 + stage * 0.25) * (0.8 + rarity * 0.35) * effMult);
+      else if (slotCfg.mainStat === 'critDmg') mainVal = Math.round((12 + stage * 0.6) * (0.8 + rarity * 0.45) * effMult);
+      else if (slotCfg.mainStat === 'goldFind') mainVal = Math.round((10 + stage * 0.9) * (0.8 + rarity * 0.5) * effMult);
 
       const affixes = [];
       const pool = [...ns.AFFIX_POOL];
-      for (let i = 0; i < rarObj.affixes && pool.length > 0; i++) {
+      const affixCount = isBasicDrop
+        ? Math.min(1, rarObj.affixes)
+        : Math.max(2, rarObj.affixes + (opts.extraAffix || 0));
+      const affixMult = opts.affixMult || 1;
+
+      for (let i = 0; i < affixCount && pool.length > 0; i++) {
         const pickIdx = Math.floor(Math.random() * pool.length);
         const tpl = pool.splice(pickIdx, 1)[0];
         let val = tpl.min + Math.random() * (tpl.max - tpl.min);
         if (tpl.scaleStage) {
-          val = Math.round(val * Math.pow(1.08, stage - 1));
+          val = Math.round(val * Math.pow(1.08, stage - 1) * affixMult);
         } else {
-          val = Math.round(val * (1 + rarity * 0.15) * 10) / 10;
+          val = Math.round(val * (1 + rarity * 0.15) * affixMult * 10) / 10;
         }
         affixes.push({ key: tpl.key, label: tpl.label, val, unit: tpl.unit });
       }
 
       let special = null;
-      if (rarity >= 4) {
+      if (!isBasicDrop && rarity >= 4) {
         special = ns.LEGENDARY_EFFECTS[Math.floor(Math.random() * ns.LEGENDARY_EFFECTS.length)];
       }
 
+      const maxSockets = opts.maxSockets !== undefined ? opts.maxSockets : isBasicDrop ? (rarity >= 1 ? 1 : 0) : 1;
+      const sockets = new Array(maxSockets).fill(null);
+
       return {
         uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        name: `${slotCfg.names[tierIdx]} +${stage}`,
+        name: `${slotCfg.names[tierIdx]} Lv.${stage}`,
         baseName: slotCfg.names[tierIdx],
         tierIdx,
         stars: 0,
+        upgradeLv: 0,
+        source: isBasicDrop ? 'drop' : 'forged',
         slotId,
         rarity,
         stage,
         mainStat: slotCfg.mainStat,
         mainVal,
         affixes,
+        maxSockets,
+        sockets,
         special
       };
+    }
+
+    // === FORGING (RÈN TRANG BỊ TỪ TÀI NGUYÊN) ===
+    getForgeCost(slotId, forgeTierIdx) {
+      const tCfg = ns.FORGE_TIERS[forgeTierIdx] || ns.FORGE_TIERS[0];
+      const baseRes = ns.FORGE_SLOT_COSTS[slotId] || { ore: 4, wood: 2 };
+      const resCosts = {};
+      for (const k of Object.keys(baseRes)) {
+        resCosts[k] = Math.max(1, Math.round(baseRes[k] * tCfg.resMult));
+      }
+      return { gold: tCfg.gold, resCosts, tCfg };
+    }
+
+    forgeItem(slotId, forgeTierIdx) {
+      if (this.state.inventory.length >= this.state.invCap) {
+        this.log('Túi đồ đã đầy! Hãy phân giải bớt trước khi rèn.', '#f87171');
+        return null;
+      }
+      const { gold, resCosts, tCfg } = this.getForgeCost(slotId, forgeTierIdx);
+      if ((this.state.heroLv || 1) < tCfg.reqHeroLv) {
+        this.log(`Cần Hero Lv.${tCfg.reqHeroLv} để rèn bậc ${tCfg.name}!`, '#f87171');
+        return null;
+      }
+      if (this.state.gold < gold || !this.canAffordResources(resCosts)) {
+        this.log('Chưa đủ Vàng hoặc Tài nguyên để rèn!', '#f87171');
+        return null;
+      }
+
+      this.state.gold -= gold;
+      this.spendResources(resCosts);
+
+      const maxUnlockRar = this.getForgeUnlockRarity();
+      const maxRar = Math.min(tCfg.maxRarity, maxUnlockRar);
+      const minRar = Math.min(tCfg.minRarity, maxRar);
+      const smithAffixRank = this.getSkillNodeRank('smith_affix');
+      const smithSalvRank = this.getSkillNodeRank('smith_salvage');
+      const extraSocketChance = smithSalvRank * 0.1;
+      const baseSockets = tCfg.sockets[0] + (Math.random() < 0.45 ? tCfg.sockets[1] - tCfg.sockets[0] : 0);
+      const maxSockets = Math.min(3, baseSockets + (Math.random() < extraSocketChance ? 1 : 0));
+
+      const item = this.generateItem(tCfg.stageEquiv, minRar, {
+        isBasicDrop: false,
+        slotId,
+        effMult: this.getForgeEfficiency(),
+        affixMult: 1 + smithAffixRank * 0.15,
+        extraAffix: Math.random() < smithAffixRank * 0.2 ? 1 : 0,
+        maxSockets
+      });
+      if (item.rarity > maxRar) item.rarity = maxRar;
+      const rar = ns.RARITIES[item.rarity];
+
+      this.state.inventory.push(item);
+      ns.Audio.rareLoot();
+      this.log(`⚒️ Rèn thành công [${rar.name}] ${item.name} (${maxSockets} lỗ ngọc)!`, rar.color);
+      this.markDirty();
+      return item;
+    }
+
+    // === ITEM UPGRADE (NÂNG CẤP TRANG BỊ +1..+15) ===
+    findItemRef(uid, isEquipped) {
+      if (isEquipped) {
+        for (const slotId of ns.SLOT_ORDER) {
+          const it = this.state.equipped[slotId];
+          if (it && it.uid === uid) return { item: it, slotId };
+        }
+      }
+      const inv = this.state.inventory.find((x) => x.uid === uid);
+      return inv ? { item: inv, slotId: null } : null;
+    }
+
+    getItemUpgradeCost(item) {
+      const lv = (item && item.upgradeLv) || 0;
+      const mult = this.getUpgradeCostMult();
+      const stageFactor = 1 + Math.floor((item.stage || 1) / 8);
+      const gold = Math.round((30 + lv * 28) * stageFactor * mult);
+      const ore = Math.max(1, Math.round((2 + lv * 2) * mult));
+      const dust = Math.max(1, Math.round((3 + lv * 3) * mult));
+      const shadowDust = lv >= 5 ? Math.max(1, Math.round((lv - 3) * mult)) : 0;
+      return { gold, ore, dust, shadowDust };
+    }
+
+    upgradeItem(uid, isEquipped) {
+      const ref = this.findItemRef(uid, isEquipped);
+      if (!ref) return { ok: false, reason: 'missing' };
+      const item = ref.item;
+      const curLv = item.upgradeLv || 0;
+      if (curLv >= 15) return { ok: false, reason: 'max' };
+
+      const cost = this.getItemUpgradeCost(item);
+      if (this.state.gold < cost.gold || this.state.dust < cost.dust || this.getResourceCount('ore') < cost.ore || (cost.shadowDust > 0 && this.getResourceCount('shadowDust') < cost.shadowDust)) {
+        this.log('Không đủ Vàng, Bụi hoặc Quặng để nâng cấp!', '#f87171');
+        return { ok: false, reason: 'cost' };
+      }
+
+      this.state.gold -= cost.gold;
+      this.state.dust -= cost.dust;
+      this.spendResources({ ore: cost.ore, ...(cost.shadowDust > 0 ? { shadowDust: cost.shadowDust } : {}) });
+
+      const rate = this.getUpgradeSuccessRate(item);
+      const success = Math.random() * 100 < rate;
+      if (success) {
+        item.upgradeLv = curLv + 1;
+        ns.Audio.upgrade();
+        this.log(`🔨 Nâng cấp thành công ${item.name} lên +${item.upgradeLv}! (Tỉ lệ ${rate}%)`, '#4ade80');
+      } else {
+        this.log(`💥 Nâng cấp ${item.name} thất bại (Tỉ lệ ${rate}%)! Trang bị vẫn giữ nguyên +${curLv}.`, '#fb923c');
+      }
+      this.markDirty();
+      return { ok: success, rate, newLv: item.upgradeLv || 0 };
+    }
+
+    // === GEM CRAFTING & SOCKETING (NGỌC & KHẢM NGỌC) ===
+    getGemKey(gemId, tier) {
+      return `${gemId}_${tier}`;
+    }
+
+    getGemCount(gemId, tier) {
+      return (this.state.gems && this.state.gems[this.getGemKey(gemId, tier)]) || 0;
+    }
+
+    addGem(gemId, tier, amt = 1) {
+      this.state.gems = this.state.gems || {};
+      const k = this.getGemKey(gemId, tier);
+      this.state.gems[k] = Math.max(0, (this.state.gems[k] || 0) + amt);
+    }
+
+    craftGem(gemId, tier = 1) {
+      const cfg = ns.GEMS_DATA.find((g) => g.id === gemId);
+      if (!cfg) return false;
+      const maxTier = this.getGemCraftMaxTier();
+      if (tier > maxTier) {
+        this.log(`Cần nâng [Chế Tác Ngọc] lên Lv.${tier - 1} để chế Ngọc Cấp ${tier}!`, '#f87171');
+        return false;
+      }
+      if (tier === 1) {
+        const resCost = { crystal: cfg.craftCrystal, [cfg.craftRes]: 3 };
+        const gold = 60;
+        if (this.state.gold < gold || !this.canAffordResources(resCost)) {
+          this.log('Chưa đủ Pha Lê, Nguyên liệu hoặc Vàng để chế Ngọc!', '#f87171');
+          return false;
+        }
+        this.state.gold -= gold;
+        this.spendResources(resCost);
+        this.addGem(gemId, 1, 1);
+        ns.Audio.rareLoot();
+        this.log(`💎 Chế tác thành công ${cfg.icon} ${cfg.name} Cấp 1!`, cfg.color);
+        this.markDirty();
+        return true;
+      }
+      // Tier 2+: combine 3 lower-tier gems + crystal
+      const prevCount = this.getGemCount(gemId, tier - 1);
+      const crystalNeed = tier * 2;
+      if (prevCount < 3 || this.getResourceCount('crystal') < crystalNeed) {
+        this.log(`Cần 3x ${cfg.name} Cấp ${tier - 1} và ${crystalNeed} Pha Lê để tinh luyện!`, '#f87171');
+        return false;
+      }
+      this.addGem(gemId, tier - 1, -3);
+      this.spendResources({ crystal: crystalNeed });
+      this.addGem(gemId, tier, 1);
+      ns.Audio.rareLoot();
+      this.log(`💎 Tinh luyện thành công ${cfg.icon} ${cfg.name} Cấp ${tier}!`, cfg.color);
+      this.markDirty();
+      return true;
+    }
+
+    socketGem(uid, isEquipped, socketIdx, gemId, tier) {
+      const ref = this.findItemRef(uid, isEquipped);
+      if (!ref) return false;
+      const item = ref.item;
+      if (!Array.isArray(item.sockets)) item.sockets = new Array(item.maxSockets || 1).fill(null);
+      if (socketIdx < 0 || socketIdx >= item.sockets.length) return false;
+      if (this.getGemCount(gemId, tier) < 1) return false;
+
+      const cfg = ns.GEMS_DATA.find((g) => g.id === gemId);
+      const rate = this.getGemSocketSuccessRate();
+      this.addGem(gemId, tier, -1);
+
+      if (Math.random() * 100 < rate) {
+        // If socket already had a gem, return it if gem_extract > 0 or overwrite
+        const prev = item.sockets[socketIdx];
+        if (prev) this.addGem(prev.gemId, prev.tier, 1);
+        item.sockets[socketIdx] = { gemId, tier };
+        ns.Audio.upgrade();
+        this.log(`💎 Khảm thành công ${cfg.icon} ${cfg.name} Cấp ${tier} vào ${item.name}! (Tỉ lệ ${rate}%)`, cfg.color);
+        this.markDirty();
+        return true;
+      }
+
+      // Failed: chance to preserve gem based on gem_extract
+      const preserveChance = this.getSkillNodeRank('gem_extract') * 20;
+      if (Math.random() * 100 < preserveChance) {
+        this.addGem(gemId, tier, 1);
+        this.log(`💥 Khảm ngọc thất bại (${rate}%), nhưng [Bảo Toàn Ngọc] đã giữ lại viên ngọc!`, '#facc15');
+      } else {
+        this.log(`💥 Khảm ngọc thất bại (${rate}%)! Viên ngọc đã vỡ vụn.`, '#f87171');
+      }
+      this.markDirty();
+      return false;
+    }
+
+    unsocketGem(uid, isEquipped, socketIdx) {
+      const ref = this.findItemRef(uid, isEquipped);
+      if (!ref) return false;
+      const item = ref.item;
+      if (!Array.isArray(item.sockets) || !item.sockets[socketIdx]) return false;
+      const g = item.sockets[socketIdx];
+      item.sockets[socketIdx] = null;
+      this.addGem(g.gemId, g.tier, 1);
+      ns.Audio.coin();
+      this.markDirty();
+      return true;
     }
 
     getItemTierIdx(item) {
@@ -1440,22 +1874,29 @@ window.Aetheria = window.Aetheria || {};
 
       this.spawnDrop(enemy.x, enemy.y - 16, 'gold', goldDrop);
 
+      // Grant Hero EXP on every kill
+      const expBase = 10 + stageRef * 4;
+      const expMult = enemy.isBoss ? 5 : enemy.isElite ? 2.6 : 1;
+      this.gainHeroExp(Math.round(expBase * expMult * (lvCfg ? lvCfg.rewardMult : 1)));
+
       if (this.dungeon) {
         this.dungeon.kills++;
         if (this.dungeon.id === 'forgeCrypt') {
           const dustAmt = Math.round((6 + Math.floor(stageRef * 0.6)) * lvCfg.rewardMult);
           this.spawnDrop(enemy.x, enemy.y - 16, 'dust', dustAmt);
+          this.spawnDrop(enemy.x, enemy.y - 16, 'ore', Math.max(1, Math.round(2 * lvCfg.rewardMult)));
           if (Math.random() < 0.55) {
-            const item = this.generateItem(stageRef, Math.max(1, lvCfg.minRarity));
+            const item = this.generateItem(stageRef, Math.max(1, lvCfg.minRarity), { isBasicDrop: true, maxRarity: 2 });
             this.spawnDrop(enemy.x, enemy.y - 16, 'item', item);
           }
         } else if (this.dungeon.id === 'bossRush') {
           const coreAmt = Math.round((2 + Math.floor(this.dungeon.kills * 0.5)) * lvCfg.rewardMult);
           this.spawnDrop(enemy.x, enemy.y - 16, 'core', coreAmt);
-          const item = this.generateItem(stageRef, Math.max(2, lvCfg.minRarity));
+          this.spawnDrop(enemy.x, enemy.y - 16, 'shadowDust', Math.max(1, Math.round(lvCfg.rewardMult)));
+          const item = this.generateItem(stageRef, Math.max(1, lvCfg.minRarity), { isBasicDrop: true, maxRarity: 2 });
           this.spawnDrop(enemy.x, enemy.y - 16, 'item', item);
         } else if (this.dungeon.id === 'goldVault' && Math.random() < 0.25) {
-          const item = this.generateItem(stageRef, lvCfg.minRarity);
+          const item = this.generateItem(stageRef, lvCfg.minRarity, { isBasicDrop: true, maxRarity: 1 });
           this.spawnDrop(enemy.x, enemy.y - 16, 'item', item);
         }
         return;
@@ -1471,11 +1912,13 @@ window.Aetheria = window.Aetheria || {};
         this.spawnDrop(enemy.x, enemy.y - 16, 'core', enemy.isBoss ? 3 : 1);
       }
 
-      const dropChance = enemy.isBoss ? 1.0 : enemy.isElite ? 0.65 : 0.24;
+      // Quái rớt trang bị cơ bản tương ứng level đó
+      const dropChance = enemy.isBoss ? 0.9 : enemy.isElite ? 0.55 : 0.22;
       if (Math.random() < dropChance) {
-        const eliteMinRar = enemy.eliteTier ? enemy.eliteTier.minRarity : 0;
-        const minRar = Math.max(enemy.isBoss ? 2 : 0, eliteMinRar, worldCfg ? worldCfg.minRarity : 0);
-        const item = this.generateItem(stageRef, minRar);
+        const eliteMinRar = enemy.eliteTier ? Math.min(2, enemy.eliteTier.minRarity) : 0;
+        const minRar = Math.min(2, Math.max(enemy.isBoss ? 1 : 0, eliteMinRar, worldCfg ? Math.min(1, worldCfg.minRarity) : 0));
+        const maxRar = enemy.isBoss || enemy.isElite ? 2 : 1;
+        const item = this.generateItem(stageRef, minRar, { isBasicDrop: true, maxRarity: maxRar });
         this.spawnDrop(enemy.x, enemy.y - 16, 'item', item);
       }
 
@@ -1497,6 +1940,31 @@ window.Aetheria = window.Aetheria || {};
           const amt = Math.max(1, Math.round((baseAmt + bonus) * this.getGatherYieldMult() * worldYield));
           this.spawnDrop(enemy.x, enemy.y - 16, activeZone.resource, amt);
         }
+      }
+
+      // Extensible monster & biome crafting resource drops
+      const biomeId = (this.state.world && this.state.world.biome) || 'forest';
+      const biomePool = ns.BIOME_MOB_DROPS[biomeId] || ['beastHide', 'slimeGel'];
+      const mobResChance = enemy.isBoss ? 1.0 : enemy.isElite ? 0.85 : 0.45;
+      if (Math.random() < mobResChance) {
+        const pickedRes = biomePool[Math.floor(Math.random() * biomePool.length)];
+        const mobAmt = enemy.isBoss ? 4 : enemy.isElite ? 2 : 1;
+        this.spawnDrop(enemy.x, enemy.y - 16, pickedRes, mobAmt);
+      }
+
+      // Special enemy-type resource drops (fire, frost, shadow, crystal)
+      if (enemy.tplId === 'pyroImp' || enemy.tplId === 'dragon') {
+        if (Math.random() < 0.65) this.spawnDrop(enemy.x, enemy.y - 16, 'emberCore', 1);
+      } else if (enemy.tplId === 'frostSpirit') {
+        if (Math.random() < 0.65) this.spawnDrop(enemy.x, enemy.y - 16, 'frostEssence', 1);
+      } else if (enemy.tplId === 'elfMage' || enemy.isElite || enemy.isBoss) {
+        if (Math.random() < (enemy.isBoss ? 0.9 : 0.4)) this.spawnDrop(enemy.x, enemy.y - 16, 'shadowDust', enemy.isBoss ? 2 : 1);
+      }
+
+      // Extra Crystal drop boosted by Jewelcrafting [Khai Khoáng Pha Lê]
+      const gemExtractRank = this.getSkillNodeRank('gem_extract');
+      if (Math.random() < 0.08 + gemExtractRank * 0.06 + (enemy.isElite ? 0.15 : 0)) {
+        this.spawnDrop(enemy.x, enemy.y - 16, 'crystal', 1 + (enemy.isBoss ? 2 : 0));
       }
     }
 
@@ -1523,9 +1991,9 @@ window.Aetheria = window.Aetheria || {};
       } else if (drop.kind === 'core') {
         this.state.cores += drop.payload;
         this.addFloatText(this.heroX, this.groundY - 92, `+${drop.payload} 🔮`, '#d480ff', 17);
-      } else if (ns.GATHER_RESOURCES[drop.kind]) {
-        const resCfg = ns.GATHER_RESOURCES[drop.kind];
-        this.state.gatherRes[drop.kind] = (this.state.gatherRes[drop.kind] || 0) + drop.payload;
+      } else if (ns.RESOURCES[drop.kind] || ns.GATHER_RESOURCES[drop.kind]) {
+        const resCfg = ns.RESOURCES[drop.kind] || ns.GATHER_RESOURCES[drop.kind];
+        this.grantResource(drop.kind, drop.payload);
         this.addFloatText(this.heroX, this.groundY - 96, `+${drop.payload} ${resCfg.icon}`, resCfg.color, 16);
       } else if (['hpPot', 'mpPot', 'regenScroll'].includes(drop.kind)) {
         const cCfg = ns.CONSUMABLES_DATA.find((c) => c.id === drop.kind);
@@ -1689,10 +2157,19 @@ window.Aetheria = window.Aetheria || {};
       if (idx === -1) return;
       const item = this.state.inventory[idx];
       const rar = ns.RARITIES[item.rarity];
-      const dustGain = Math.round(rar.dust * (1 + (this.state.talents.gold || 0) * 0.3));
+      const salvMult = 1 + this.getSkillNodeRank('smith_salvage') * 0.2;
+      const dustGain = Math.round(rar.dust * (1 + (this.state.talents.gold || 0) * 0.3) * salvMult);
       const goldGain = Math.round(8 * Math.pow(1.12, item.stage - 1) * rar.mult);
+      const oreGain = Math.max(1, Math.round((1 + item.rarity) * salvMult));
       this.state.dust += dustGain;
       this.state.gold += goldGain;
+      this.grantResource('ore', oreGain);
+      // Return any socketed gems on salvage
+      if (Array.isArray(item.sockets)) {
+        for (const sock of item.sockets) {
+          if (sock) this.addGem(sock.gemId, sock.tier, 1);
+        }
+      }
       this.state.inventory.splice(idx, 1);
       ns.Audio.coin();
       this.markDirty();
@@ -2161,6 +2638,9 @@ window.Aetheria = window.Aetheria || {};
         pet: { ...base.pet, ...(parsed.pet || {}) },
         talents: { ...base.talents, ...(parsed.talents || {}) },
         gatherRes: { ...base.gatherRes, ...(parsed.gatherRes || {}) },
+        resources: { ...base.resources, ...(parsed.gatherRes || {}), ...(parsed.resources || {}) },
+        gems: { ...base.gems, ...(parsed.gems || {}) },
+        skillTree: { ...base.skillTree, ...(parsed.skillTree || {}) },
         buildings: { ...base.buildings, ...(parsed.buildings || {}) },
         clan: { ...base.clan, ...(parsed.clan || {}) },
         world: { ...base.world, ...(parsed.world || {}) },
