@@ -16,10 +16,12 @@ window.Aetheria = window.Aetheria || {};
         wood: 0, ore: 0, herb: 0, crystal: 0,
         slimeGel: 0, beastHide: 0, boneShard: 0, emberCore: 0, frostEssence: 0, shadowDust: 0
       },
+      resQualities: {},
       gems: {},
       heroLv: 1,
       heroExp: 0,
       skillTree: {},
+      unlearnCount: 0,
       buildings: { clanHall: 0, lumberCamp: 0, smeltery: 0, alchemyGarden: 0, crystalShrine: 0 },
       clan: { name: 'Hội Aetheria', emblem: '🛡️', level: 1, exp: 0 },
       world: { mapTier: 1, heroX: 1380, heroY: 1100, targetX: 1380, targetY: 1100, biome: 'forest' },
@@ -605,12 +607,30 @@ window.Aetheria = window.Aetheria || {};
       return (this.state.skillTree && this.state.skillTree[nodeId]) || 0;
     }
 
-    upgradeSkillNode(nodeId) {
+    canUpgradeSkillNode(nodeId) {
       const node = ns.SKILL_NODES.find((n) => n.id === nodeId);
-      if (!node) return false;
+      if (!node) return { ok: false, reason: 'Không tồn tại' };
       const cur = this.getSkillNodeRank(nodeId);
-      if (cur >= node.maxRank) return false;
-      if (this.getAvailableSkillPoints() < 1) return false;
+      if (cur >= node.maxRank) return { ok: false, reason: 'Đã tối đa' };
+      if ((this.state.heroLv || 1) < (node.reqHeroLv || 1)) {
+        return { ok: false, reason: `Cần Hero Lv.${node.reqHeroLv}` };
+      }
+      if (node.reqNode) {
+        const reqRank = this.getSkillNodeRank(node.reqNode.id);
+        if (reqRank < node.reqNode.rank) {
+          const reqCfg = ns.SKILL_NODES.find((n) => n.id === node.reqNode.id);
+          return { ok: false, reason: `Cần [${reqCfg ? reqCfg.name : node.reqNode.id}] Lv.${node.reqNode.rank}` };
+        }
+      }
+      if (this.getAvailableSkillPoints() < 1) return { ok: false, reason: 'Thiếu SP' };
+      return { ok: true, reason: '' };
+    }
+
+    upgradeSkillNode(nodeId) {
+      const chk = this.canUpgradeSkillNode(nodeId);
+      if (!chk.ok) return false;
+      const node = ns.SKILL_NODES.find((n) => n.id === nodeId);
+      const cur = this.getSkillNodeRank(nodeId);
       this.state.skillTree[nodeId] = cur + 1;
       ns.Audio.upgrade();
       this.log(`⚡ Nâng [${node.name}] lên Lv.${cur + 1}/${node.maxRank}!`, '#38bdf8');
@@ -618,15 +638,79 @@ window.Aetheria = window.Aetheria || {};
       return true;
     }
 
+    getUnlearnCost() {
+      const cnt = this.state.unlearnCount || 0;
+      const spent = this.getSpentSkillPoints();
+      const mult = Math.pow(1.65, cnt);
+      return {
+        gold: Math.round((600 + spent * 150) * mult),
+        cores: 2 + Math.floor(cnt * 1.5),
+        crystal: 3 + cnt * 2
+      };
+    }
+
+    canUnlearnSkillNode(nodeId) {
+      const cur = this.getSkillNodeRank(nodeId);
+      if (cur <= 0) return { ok: false, reason: 'Chưa nâng' };
+      // Check if any dependent child node requires cur >= reqNode.rank
+      const children = ns.SKILL_NODES.filter((n) => n.reqNode && n.reqNode.id === nodeId);
+      for (const ch of children) {
+        if (this.getSkillNodeRank(ch.id) > 0 && cur - 1 < ch.reqNode.rank) {
+          return { ok: false, reason: `Phải quên [${ch.name}] trước` };
+        }
+      }
+      return { ok: true, reason: '' };
+    }
+
+    unlearnSkillNode(nodeId) {
+      const chk = this.canUnlearnSkillNode(nodeId);
+      if (!chk.ok) {
+        this.log(`Không thể quên kỹ năng: ${chk.reason}!`, '#f87171');
+        return false;
+      }
+      const cost = this.getUnlearnCost();
+      if (this.state.gold < cost.gold || this.state.cores < cost.cores || this.getResourceCount('crystal') < cost.crystal) {
+        this.log(`Cần ${ns.formatNum(cost.gold)}🪙, ${cost.cores}🔮 và ${cost.crystal}💎 để quên 1 điểm kỹ năng!`, '#f87171');
+        return false;
+      }
+      this.state.gold -= cost.gold;
+      this.state.cores -= cost.cores;
+      this.spendResources({ crystal: cost.crystal });
+      const node = ns.SKILL_NODES.find((n) => n.id === nodeId);
+      this.state.skillTree[nodeId] = Math.max(0, this.getSkillNodeRank(nodeId) - 1);
+      this.state.unlearnCount = (this.state.unlearnCount || 0) + 1;
+      ns.Audio.coin();
+      this.log(`🧠 Đã quên 1 cấp [${node.name}] (-${ns.formatNum(cost.gold)}🪙, -${cost.cores}🔮, -${cost.crystal}💎)!`, '#fb923c');
+      this.markDirty();
+      return true;
+    }
+
+    getResetSkillTreeCost() {
+      const cnt = this.state.unlearnCount || 0;
+      const spent = this.getSpentSkillPoints();
+      const mult = Math.pow(1.85, cnt);
+      return {
+        gold: Math.round((2500 + spent * 450) * mult),
+        cores: Math.max(4, Math.round((4 + spent * 0.4) * (1 + cnt * 0.5))),
+        crystal: Math.max(6, Math.round((6 + spent * 0.6) * (1 + cnt * 0.5)))
+      };
+    }
+
     resetSkillTree() {
       const spent = this.getSpentSkillPoints();
       if (spent <= 0) return false;
-      const cost = 100 + spent * 25;
-      if (this.state.gold < cost) return false;
-      this.state.gold -= cost;
+      const cost = this.getResetSkillTreeCost();
+      if (this.state.gold < cost.gold || this.state.cores < cost.cores || this.getResourceCount('crystal') < cost.crystal) {
+        this.log(`Cần ${ns.formatNum(cost.gold)}🪙, ${cost.cores}🔮 và ${cost.crystal}💎 để tẩy toàn bộ!`, '#f87171');
+        return false;
+      }
+      this.state.gold -= cost.gold;
+      this.state.cores -= cost.cores;
+      this.spendResources({ crystal: cost.crystal });
       this.state.skillTree = {};
+      this.state.unlearnCount = (this.state.unlearnCount || 0) + 2;
       ns.Audio.coin();
-      this.log(`🔄 Đã tẩy toàn bộ ${spent} Điểm Kỹ Năng!`, '#facc15');
+      this.log(`🔄 Đã tẩy toàn bộ ${spent} Điểm Kỹ Năng (Chi phí đổi nghề tăng lên)!`, '#facc15');
       this.markDirty();
       return true;
     }
@@ -676,7 +760,7 @@ window.Aetheria = window.Aetheria || {};
       return r === 0 ? 50 : Math.min(96, 55 + r * 10);
     }
 
-    // === EXTENSIBLE RESOURCE HELPERS ===
+    // === EXTENSIBLE RESOURCE HELPERS (WITH QUALITY INHERITANCE) ===
     getResourceCount(resId) {
       if (this.state.resources && this.state.resources[resId] !== undefined) {
         return this.state.resources[resId];
@@ -687,32 +771,62 @@ window.Aetheria = window.Aetheria || {};
       return 0;
     }
 
-    grantResource(resId, amt) {
+    getResourceQualityCount(resId, quality = 0) {
+      const total = this.getResourceCount(resId);
+      if (quality <= 0) return total;
+      const qObj = (this.state.resQualities && this.state.resQualities[resId]) || { pure: 0, perfect: 0 };
+      if (quality === 1) return Math.min(total, (qObj.pure || 0) + (qObj.perfect || 0));
+      return Math.min(total, qObj.perfect || 0);
+    }
+
+    grantResource(resId, amt, quality = 0) {
       if (!amt || amt <= 0) return;
       this.state.resources = this.state.resources || {};
       this.state.resources[resId] = (this.state.resources[resId] || 0) + amt;
       if (this.state.gatherRes && this.state.gatherRes[resId] !== undefined) {
         this.state.gatherRes[resId] = this.state.resources[resId];
       }
+      if (quality > 0) {
+        this.state.resQualities = this.state.resQualities || {};
+        this.state.resQualities[resId] = this.state.resQualities[resId] || { pure: 0, perfect: 0 };
+        if (quality === 1) this.state.resQualities[resId].pure += amt;
+        else if (quality >= 2) this.state.resQualities[resId].perfect += amt;
+      }
     }
 
-    canAffordResources(costMap) {
+    canAffordResources(costMap, minQuality = 0) {
       if (!costMap) return true;
       for (const k of Object.keys(costMap)) {
-        if (this.getResourceCount(k) < costMap[k]) return false;
+        if (this.getResourceQualityCount(k, minQuality) < costMap[k]) return false;
       }
       return true;
     }
 
-    spendResources(costMap) {
-      if (!this.canAffordResources(costMap)) return false;
+    spendResources(costMap, minQuality = 0) {
+      if (!this.canAffordResources(costMap, minQuality)) return false;
       for (const k of Object.keys(costMap)) {
+        const need = costMap[k];
         const cur = this.getResourceCount(k);
-        const next = Math.max(0, cur - costMap[k]);
+        const next = Math.max(0, cur - need);
         this.state.resources[k] = next;
         if (this.state.gatherRes && this.state.gatherRes[k] !== undefined) {
           this.state.gatherRes[k] = next;
         }
+        // Deduct from quality pools if minQuality > 0 or if total drops below tracked qualities
+        this.state.resQualities = this.state.resQualities || {};
+        const qObj = this.state.resQualities[k] || { pure: 0, perfect: 0 };
+        if (minQuality === 2) {
+          qObj.perfect = Math.max(0, (qObj.perfect || 0) - need);
+        } else if (minQuality === 1) {
+          const fromPure = Math.min(qObj.pure || 0, need);
+          qObj.pure = (qObj.pure || 0) - fromPure;
+          const rem = need - fromPure;
+          if (rem > 0) qObj.perfect = Math.max(0, (qObj.perfect || 0) - rem);
+        }
+        // Clamp quality counts to remaining total
+        qObj.perfect = Math.min(next, qObj.perfect || 0);
+        qObj.pure = Math.min(Math.max(0, next - qObj.perfect), qObj.pure || 0);
+        this.state.resQualities[k] = qObj;
       }
       return true;
     }
@@ -800,7 +914,7 @@ window.Aetheria = window.Aetheria || {};
       return { gold: tCfg.gold, resCosts, tCfg };
     }
 
-    forgeItem(slotId, forgeTierIdx) {
+    forgeItem(slotId, forgeTierIdx, matQuality = 0) {
       if (this.state.inventory.length >= this.state.invCap) {
         this.log('Túi đồ đã đầy! Hãy phân giải bớt trước khi rèn.', '#f87171');
         return null;
@@ -810,13 +924,14 @@ window.Aetheria = window.Aetheria || {};
         this.log(`Cần Hero Lv.${tCfg.reqHeroLv} để rèn bậc ${tCfg.name}!`, '#f87171');
         return null;
       }
-      if (this.state.gold < gold || !this.canAffordResources(resCosts)) {
-        this.log('Chưa đủ Vàng hoặc Tài nguyên để rèn!', '#f87171');
+      const qCfg = ns.RESOURCE_QUALITIES[matQuality] || ns.RESOURCE_QUALITIES[0];
+      if (this.state.gold < gold || !this.canAffordResources(resCosts, matQuality)) {
+        this.log(`Chưa đủ Vàng hoặc Tài nguyên [${qCfg.name}] để rèn!`, '#f87171');
         return null;
       }
 
       this.state.gold -= gold;
-      this.spendResources(resCosts);
+      this.spendResources(resCosts, matQuality);
 
       const maxUnlockRar = this.getForgeUnlockRarity();
       const maxRar = Math.min(tCfg.maxRarity, maxUnlockRar);
@@ -830,19 +945,33 @@ window.Aetheria = window.Aetheria || {};
       const item = this.generateItem(tCfg.stageEquiv, minRar, {
         isBasicDrop: false,
         slotId,
-        effMult: this.getForgeEfficiency(),
-        affixMult: 1 + smithAffixRank * 0.15,
-        extraAffix: Math.random() < smithAffixRank * 0.2 ? 1 : 0,
+        effMult: this.getForgeEfficiency() * qCfg.mult,
+        affixMult: (1 + smithAffixRank * 0.15) * (matQuality > 0 ? 1 + matQuality * 0.1 : 1),
+        extraAffix: (Math.random() < smithAffixRank * 0.2 ? 1 : 0) + qCfg.bonusAffix,
         maxSockets
       });
+      item.matQuality = matQuality;
       if (item.rarity > maxRar) item.rarity = maxRar;
       const rar = ns.RARITIES[item.rarity];
 
       this.state.inventory.push(item);
       ns.Audio.rareLoot();
-      this.log(`⚒️ Rèn thành công [${rar.name}] ${item.name} (${maxSockets} lỗ ngọc)!`, rar.color);
+      const qTag = matQuality > 0 ? ` [${qCfg.name}]` : '';
+      this.log(`⚒️ Rèn thành công [${rar.name}]${qTag} ${item.name} (${maxSockets} lỗ ngọc)!`, rar.color);
       this.markDirty();
       return item;
+    }
+
+    rollResourceQuality() {
+      const gemEx = this.getSkillNodeRank('gem_extract');
+      const salv = this.getSkillNodeRank('smith_salvage');
+      const stageBonus = Math.min(0.15, (this.state.maxStage || 1) * 0.004);
+      const perfectChance = 0.03 + gemEx * 0.03 + salv * 0.02 + stageBonus * 0.4;
+      const pureChance = 0.14 + gemEx * 0.05 + salv * 0.04 + stageBonus;
+      const r = Math.random();
+      if (r < perfectChance) return 2;
+      if (r < perfectChance + pureChance) return 1;
+      return 0;
     }
 
     // === ITEM UPGRADE (NÂNG CẤP TRANG BỊ +1..+15) ===
@@ -1993,8 +2122,11 @@ window.Aetheria = window.Aetheria || {};
         this.addFloatText(this.heroX, this.groundY - 92, `+${drop.payload} 🔮`, '#d480ff', 17);
       } else if (ns.RESOURCES[drop.kind] || ns.GATHER_RESOURCES[drop.kind]) {
         const resCfg = ns.RESOURCES[drop.kind] || ns.GATHER_RESOURCES[drop.kind];
-        this.grantResource(drop.kind, drop.payload);
-        this.addFloatText(this.heroX, this.groundY - 96, `+${drop.payload} ${resCfg.icon}`, resCfg.color, 16);
+        const q = this.rollResourceQuality();
+        const qCfg = ns.RESOURCE_QUALITIES[q] || ns.RESOURCE_QUALITIES[0];
+        this.grantResource(drop.kind, drop.payload, q);
+        const qSuffix = q > 0 ? ` [${qCfg.short}]` : '';
+        this.addFloatText(this.heroX, this.groundY - 96, `+${drop.payload} ${resCfg.icon}${qSuffix}`, q > 0 ? qCfg.color : resCfg.color, 16);
       } else if (['hpPot', 'mpPot', 'regenScroll'].includes(drop.kind)) {
         const cCfg = ns.CONSUMABLES_DATA.find((c) => c.id === drop.kind);
         this.state.consumables[drop.kind] = (this.state.consumables[drop.kind] || 0) + drop.payload;
@@ -2639,6 +2771,7 @@ window.Aetheria = window.Aetheria || {};
         talents: { ...base.talents, ...(parsed.talents || {}) },
         gatherRes: { ...base.gatherRes, ...(parsed.gatherRes || {}) },
         resources: { ...base.resources, ...(parsed.gatherRes || {}), ...(parsed.resources || {}) },
+        resQualities: { ...base.resQualities, ...(parsed.resQualities || {}) },
         gems: { ...base.gems, ...(parsed.gems || {}) },
         skillTree: { ...base.skillTree, ...(parsed.skillTree || {}) },
         buildings: { ...base.buildings, ...(parsed.buildings || {}) },
