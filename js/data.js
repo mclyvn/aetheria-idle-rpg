@@ -431,11 +431,17 @@ window.Aetheria = window.Aetheria || {};
     }
   ];
 
+  ns.ELITE_TIERS = [
+    { tier: 1, name: 'Tinh Anh', color: '#4ade80', hpMult: 1.9, atkMult: 1.2, minRarity: 1, weight: 60 },
+    { tier: 2, name: 'Thủ Lĩnh', color: '#c084fc', hpMult: 2.7, atkMult: 1.45, minRarity: 2, weight: 30 },
+    { tier: 3, name: 'Ác Bá', color: '#fb923c', hpMult: 3.8, atkMult: 1.7, minRarity: 3, weight: 10 }
+  ];
+
   ns.ELITE_AFFIXES = [
-    { id: 'berserk', name: 'Cuồng Bạo', icon: '🔥', color: '#ef4444', atkMult: 1.35, desc: '+35% ATK' },
-    { id: 'stone', name: 'Giáp Đá', icon: '🛡️', color: '#94a3b8', dmgTakenMult: 0.75, desc: 'Giảm 25% ST nhận' },
-    { id: 'swift', name: 'Nhanh Nhẹn', icon: '⚡', color: '#facc15', speedMult: 1.4, aspdMult: 1.35, desc: '+40% Tốc độ' },
-    { id: 'vamp', name: 'Hút Máu', icon: '🩸', color: '#c084fc', lifesteal: 0.25, desc: 'Hút 25% ST thành HP' }
+    { id: 'berserk', name: 'Cuồng Bạo', icon: '🔥', color: '#ef4444', atkMult: 1.35, skillName: 'Bùng Nổ Lửa', desc: '+35% ATK & Skill Bùng Nổ Lửa' },
+    { id: 'stone', name: 'Giáp Đá', icon: '🛡️', color: '#94a3b8', dmgTakenMult: 0.75, skillName: 'Khiên Địa Chấn', desc: 'Giảm 25% ST & Hồi giáp' },
+    { id: 'swift', name: 'Nhanh Nhẹn', icon: '⚡', color: '#facc15', speedMult: 1.4, aspdMult: 1.35, skillName: 'Liên Kích Sấm', desc: '+40% Tốc độ & Liên Kích 2 lần' },
+    { id: 'vamp', name: 'Hút Máu', icon: '🩸', color: '#c084fc', lifesteal: 0.25, skillName: 'Huyết Tiễn', desc: 'Hút 25% ST & Bắn Huyết Tiễn' }
   ];
 
   ns.ENEMIES = {
@@ -444,6 +450,10 @@ window.Aetheria = window.Aetheria || {};
     golem: { id: 'golem', name: 'Người Đá Quặng', family: 'stone', role: 'Chống chịu', hpMult: 1.35, atkMult: 1.1, speed: 34, armor: 0.22 },
     bat: { id: 'bat', name: 'Dơi Bóng Đêm', family: 'magic', role: 'Bay nhanh', hpMult: 0.75, atkMult: 1.0, speed: 65, fly: true },
     goblin: { id: 'goblin', name: 'Goblin Đạo Tặc', family: 'forest', role: 'Cận chiến', hpMult: 1.0, atkMult: 1.05, speed: 55 },
+    goblinArcher: { id: 'goblinArcher', name: 'Goblin Cung Thủ', family: 'forest', role: 'Đánh xa', hpMult: 0.9, atkMult: 1.2, speed: 46, ranged: true, range: 245, projColor: '#fde047' },
+    pyroImp: { id: 'pyroImp', name: 'Tiểu Quỷ Lửa', family: 'stone', role: 'Đánh xa', hpMult: 1.05, atkMult: 1.3, speed: 48, fly: true, ranged: true, range: 255, projColor: '#f97316' },
+    elfMage: { id: 'elfMage', name: 'Hắc Pháp Sư', family: 'magic', role: 'Đánh xa', hpMult: 1.15, atkMult: 1.45, speed: 40, ranged: true, range: 270, projColor: '#c084fc' },
+    frostSpirit: { id: 'frostSpirit', name: 'Tinh Linh Băng', family: 'magic', role: 'Đánh xa', hpMult: 1.2, atkMult: 1.4, speed: 44, fly: true, ranged: true, range: 265, projColor: '#38bdf8' },
     skeleton: { id: 'skeleton', name: 'Bộ Xương Chiến', family: 'stone', role: 'Cận chiến', hpMult: 1.15, atkMult: 1.15, speed: 46 },
     orc: { id: 'orc', name: 'Orc Cuồng Nộ', family: 'stone', role: 'Cận chiến', hpMult: 1.4, atkMult: 1.25, speed: 40 },
     darkKnight: { id: 'darkKnight', name: 'Hiệp Sĩ Đen', family: 'stone', role: 'Chống chịu', hpMult: 1.6, atkMult: 1.35, speed: 44, armor: 0.18 },
@@ -477,36 +487,36 @@ window.Aetheria = window.Aetheria || {};
 
   ns.WORLD_MONSTER_POOLS = {
     1: {
-      forest: ['slime', 'treant', 'goblin'],
-      mine: ['bat', 'golem', 'skeleton'],
-      swamp: ['slime', 'treant', 'goblin'],
-      crystal: ['darkKnight', 'lich', 'golem'],
-      volcano: ['orc', 'demon', 'golem'],
-      glacier: ['skeleton', 'lich', 'yeti']
+      forest: ['slime', 'treant', 'goblin', 'goblinArcher'],
+      mine: ['bat', 'golem', 'skeleton', 'pyroImp'],
+      swamp: ['slime', 'treant', 'goblinArcher'],
+      crystal: ['darkKnight', 'lich', 'golem', 'elfMage'],
+      volcano: ['orc', 'demon', 'pyroImp', 'golem'],
+      glacier: ['skeleton', 'lich', 'frostSpirit', 'yeti']
     },
     2: {
-      forest: ['wolf', 'spider', 'treant'],
-      mine: ['orc', 'darkKnight', 'golem'],
-      swamp: ['spider', 'wolf', 'slime'],
-      crystal: ['lich', 'darkKnight', 'voidGhost'],
-      volcano: ['demon', 'orc', 'darkKnight'],
-      glacier: ['yeti', 'iceKnight', 'lich']
+      forest: ['wolf', 'spider', 'goblinArcher', 'elfMage'],
+      mine: ['orc', 'darkKnight', 'pyroImp', 'golem'],
+      swamp: ['spider', 'wolf', 'goblinArcher'],
+      crystal: ['lich', 'elfMage', 'voidGhost'],
+      volcano: ['demon', 'orc', 'pyroImp'],
+      glacier: ['yeti', 'iceKnight', 'frostSpirit', 'lich']
     },
     3: {
-      forest: ['wolf', 'spider', 'voidGhost'],
-      mine: ['crystalGuard', 'demon', 'darkKnight'],
-      swamp: ['spider', 'voidGhost', 'orc'],
-      crystal: ['crystalGuard', 'voidGhost', 'lich'],
-      volcano: ['demon', 'titan', 'darkKnight'],
-      glacier: ['yeti', 'iceKnight', 'voidGhost']
+      forest: ['wolf', 'spider', 'elfMage', 'voidGhost'],
+      mine: ['crystalGuard', 'demon', 'pyroImp', 'darkKnight'],
+      swamp: ['spider', 'voidGhost', 'elfMage'],
+      crystal: ['crystalGuard', 'voidGhost', 'elfMage'],
+      volcano: ['demon', 'titan', 'pyroImp'],
+      glacier: ['yeti', 'iceKnight', 'frostSpirit', 'voidGhost']
     },
     4: {
-      forest: ['fallenAngel', 'aetherReaper', 'wolf'],
-      mine: ['titan', 'crystalGuard', 'demon'],
+      forest: ['fallenAngel', 'aetherReaper', 'elfMage'],
+      mine: ['titan', 'crystalGuard', 'pyroImp'],
       swamp: ['aetherReaper', 'spider', 'voidGhost'],
-      crystal: ['fallenAngel', 'crystalGuard', 'voidGhost'],
-      volcano: ['titan', 'demon', 'aetherReaper'],
-      glacier: ['iceKnight', 'fallenAngel', 'titan']
+      crystal: ['fallenAngel', 'crystalGuard', 'elfMage'],
+      volcano: ['titan', 'demon', 'pyroImp'],
+      glacier: ['iceKnight', 'frostSpirit', 'fallenAngel']
     }
   };
 
