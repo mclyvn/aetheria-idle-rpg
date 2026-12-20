@@ -83,6 +83,7 @@ window.Aetheria = window.Aetheria || {};
         worldMapCanvas: $('world-map-canvas'),
         worldTierBar: $('world-tier-bar'),
         worldNodeDetail: $('world-node-detail'),
+        worldBossCard: $('world-boss-card'),
         worldRadarList: $('world-radar-list'),
         craftList: $('craft-list'),
         btnReturnPush: $('btn-return-push'),
@@ -91,6 +92,9 @@ window.Aetheria = window.Aetheria || {};
         allyBuffsList: $('ally-buffs-list'),
         clanContributeList: $('clan-contribute-list'),
         clanMembersList: $('clan-members-list'),
+        bestiaryModal: $('bestiary-modal'),
+        bestiarySummary: $('bestiary-summary'),
+        bestiaryGrid: $('bestiary-grid'),
         saveModal: $('save-modal'),
         skillsUpgradeList: $('skills-upgrade-list'),
         petPanel: $('pet-panel'),
@@ -110,6 +114,13 @@ window.Aetheria = window.Aetheria || {};
     bindEvents() {
       this.el.hudClanPill.addEventListener('click', () => {
         this.switchTab('clan');
+      });
+
+      document.getElementById('btn-open-bestiary').addEventListener('click', () => {
+        this.openBestiaryModal();
+      });
+      document.getElementById('bestiary-close').addEventListener('click', () => {
+        this.el.bestiaryModal.classList.add('hidden');
       });
 
       document.getElementById('btn-open-save').addEventListener('click', () => {
@@ -362,9 +373,13 @@ window.Aetheria = window.Aetheria || {};
       this.el.hudClanPill.textContent = `${cl.emblem} Lv.${cl.level}`;
 
       if (this.eng.dungeon) {
-        const cfg = ns.DUNGEONS_DATA.find((d) => d.id === this.eng.dungeon.id);
         this.el.dungeonBanner.classList.remove('hidden');
-        this.el.dungeonBannerText.textContent = `${cfg.icon} ${cfg.name} (Lv.${this.eng.dungeon.lv || 1}) — ${this.eng.dungeon.timeLeft.toFixed(1)}s`;
+        if (this.eng.dungeon.isWorldBoss) {
+          this.el.dungeonBannerText.textContent = `🌍 ${this.eng.worldBoss.name} — ${this.eng.dungeon.timeLeft.toFixed(1)}s`;
+        } else {
+          const cfg = ns.DUNGEONS_DATA.find((d) => d.id === this.eng.dungeon.id);
+          this.el.dungeonBannerText.textContent = `${cfg.icon} ${cfg.name} (Lv.${this.eng.dungeon.lv || 1}) — ${this.eng.dungeon.timeLeft.toFixed(1)}s`;
+        }
       } else {
         this.el.dungeonBanner.classList.add('hidden');
       }
@@ -894,8 +909,10 @@ window.Aetheria = window.Aetheria || {};
       const selKey = `${sel.type}:${sel.id || ''}:${sel.x || ''}:${sel.y || ''}`;
       const spawnSig = this.eng.worldSpawns.map((sp) => `${sp.uid}:${Math.floor(sp.ttl / 10)}`).join(',');
       const curTier = (s.world && s.world.mapTier) || 1;
+      const wb = this.eng.worldBoss;
+      const wbSig = `${wb.id}:${Math.floor(wb.hp / 250)}:${Math.ceil(wb.respawnTimer)}:${wb.yourDmg}`;
       const mapSig =
-        `${curTier}|${selKey}|${spawnSig}|${this.eng.worldScoutCd > 0}|` +
+        `${curTier}|${selKey}|${spawnSig}|${wbSig}|${this.eng.worldScoutCd > 0}|` +
         `${s.pushMode}:${s.farmMapId}:${s.maxStage}:${cl.level}:${!!this.eng.dungeon}|` +
         Object.values(bld).join(',') +
         '|' +
@@ -931,6 +948,7 @@ window.Aetheria = window.Aetheria || {};
       }
 
       this.renderWorldNodeDetail();
+      this.renderWorldBossCard();
       this.renderWorldRadarList();
 
       this.el.craftList.innerHTML = ns.CRAFT_RECIPES.map((r) => {
@@ -957,6 +975,42 @@ window.Aetheria = window.Aetheria || {};
           this.dirty = true;
         });
       });
+    }
+
+    renderWorldBossCard() {
+      const wb = this.eng.worldBoss;
+      const pct = Math.max(0, Math.min(100, (wb.hp / wb.maxHp) * 100));
+      const allRaiders = [...wb.raiders, { name: 'Bạn (Hero)', dmg: wb.yourDmg }]
+        .sort((a, b) => b.dmg - a.dmg)
+        .slice(0, 4);
+      const rankTxt = allRaiders.map((r, i) => `#${i + 1} ${r.name}: ${ns.formatNum(r.dmg)}`).join(' • ');
+      const can = wb.respawnTimer <= 0 && !this.eng.dungeon;
+
+      this.el.worldBossCard.innerHTML = `
+        <div class="node-detail-head">
+          <div>
+            <strong style="color:#fb7185">🐉 ${wb.name}</strong>
+            <div class="hint-text">Sát thương của bạn: <strong style="color:#ffd447">${ns.formatNum(wb.yourDmg)}</strong></div>
+          </div>
+          <button class="pixel-btn btn-xs ${can ? 'btn-boss' : ''}" id="btn-enter-wb" ${can ? '' : 'disabled'}>
+            ${wb.respawnTimer > 0 ? `Hồi sinh ${Math.ceil(wb.respawnTimer)}s` : '⚔️ Đánh (30s)'}
+          </button>
+        </div>
+        <div class="wb-hp-bar">
+          <div class="wb-hp-fill" style="width:${pct}%"></div>
+          <span class="hp-bar-text">${ns.formatNum(wb.hp)} / ${ns.formatNum(wb.maxHp)} HP</span>
+        </div>
+        <div class="hint-text">BXH Server: ${rankTxt}</div>
+      `;
+
+      const btn = document.getElementById('btn-enter-wb');
+      if (btn) {
+        btn.addEventListener('click', () => {
+          this.eng.enterWorldBoss();
+          this.lastMapSig = '';
+          this.dirty = true;
+        });
+      }
     }
 
     renderWorldRadarList() {
@@ -1345,6 +1399,36 @@ window.Aetheria = window.Aetheria || {};
           this.dirty = true;
         });
       });
+    }
+
+    openBestiaryModal() {
+      const b = this.eng.state.bestiary || {};
+      const entries = Object.values(ns.ENEMIES).filter((e) => !e.isMimic);
+      const unlockedCount = entries.filter((e) => (b[e.id] || 0) > 0).length;
+      const masteryCount = this.eng.getBestiaryMasteryCount();
+
+      this.el.bestiarySummary.textContent = `Đã mở khóa: ${unlockedCount}/${entries.length} loài • Tinh thông (200+ con): ${masteryCount} loài (+${masteryCount}% ATK & HP toàn Team)`;
+
+      this.el.bestiaryGrid.innerHTML = entries
+        .map((e) => {
+          const kills = b[e.id] || 0;
+          const imgUrl = ns.getSpriteDataUrl(e.id);
+          const fam = e.family === 'forest' ? '🌲 Rừng' : e.family === 'stone' ? '🪨 Đá' : '✨ Ma thuật';
+          const bonusTxt = kills >= 200 ? '★ Tinh thông (+1% Team)' : kills >= 50 ? '+5% ST & Đồ' : kills >= 10 ? '+2% ST' : 'Chưa đạt mốc (10)';
+          return `
+            <div class="bestiary-card" style="opacity:${kills > 0 ? 1 : 0.48}">
+              <img class="bestiary-sprite" src="${imgUrl}" alt="${e.name}" style="${kills > 0 ? '' : 'filter:brightness(0)'}" />
+              <div style="min-width:0">
+                <div style="font-size:17px;color:${e.isBoss ? '#fb923c' : '#eef2ff'}">${kills > 0 ? e.name : '???'}</div>
+                <div class="hint-text">${e.role} • ${fam}</div>
+                <div style="font-size:14px;color:#4ade80">Diệt: ${kills} • ${bonusTxt}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      this.el.bestiaryModal.classList.remove('hidden');
     }
 
     showOfflineModal(data) {
