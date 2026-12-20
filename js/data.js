@@ -431,21 +431,89 @@ window.Aetheria = window.Aetheria || {};
     }
   ];
 
+  ns.ELITE_AFFIXES = [
+    { id: 'berserk', name: 'Cuồng Bạo', icon: '🔥', color: '#ef4444', atkMult: 1.35, desc: '+35% ATK' },
+    { id: 'stone', name: 'Giáp Đá', icon: '🛡️', color: '#94a3b8', dmgTakenMult: 0.75, desc: 'Giảm 25% ST nhận' },
+    { id: 'swift', name: 'Nhanh Nhẹn', icon: '⚡', color: '#facc15', speedMult: 1.4, aspdMult: 1.35, desc: '+40% Tốc độ' },
+    { id: 'vamp', name: 'Hút Máu', icon: '🩸', color: '#c084fc', lifesteal: 0.25, desc: 'Hút 25% ST thành HP' }
+  ];
+
   ns.ENEMIES = {
-    slime: { id: 'slime', name: 'Slime Xanh', hpMult: 0.85, atkMult: 0.8, speed: 42 },
-    treant: { id: 'treant', name: 'Mộc Tinh', hpMult: 1.15, atkMult: 0.95, speed: 38 },
-    golem: { id: 'golem', name: 'Người Đá Quặng', hpMult: 1.35, atkMult: 1.1, speed: 34 },
-    bat: { id: 'bat', name: 'Dơi Bóng Đêm', hpMult: 0.75, atkMult: 1.0, speed: 65, fly: true },
-    goblin: { id: 'goblin', name: 'Goblin Đạo Tặc', hpMult: 1.0, atkMult: 1.05, speed: 55 },
-    skeleton: { id: 'skeleton', name: 'Bộ Xương Chiến', hpMult: 1.15, atkMult: 1.15, speed: 46 },
-    orc: { id: 'orc', name: 'Orc Cuồng Nộ', hpMult: 1.4, atkMult: 1.25, speed: 40 },
-    darkKnight: { id: 'darkKnight', name: 'Hiệp Sĩ Đen', hpMult: 1.6, atkMult: 1.35, speed: 44 },
-    lich: { id: 'lich', name: 'Pháp Sư Xương', hpMult: 1.35, atkMult: 1.5, speed: 38, fly: true },
-    mimic: { id: 'mimic', name: 'Rương Vàng', hpMult: 1.2, atkMult: 0.4, speed: 35, isMimic: true },
-    orcBoss: { id: 'orcBoss', name: 'Đại Tướng Orc', hpMult: 5.5, atkMult: 1.6, speed: 34, isBoss: true },
-    lichBoss: { id: 'lichBoss', name: 'Chúa Tể Xương', hpMult: 6.2, atkMult: 1.75, speed: 32, isBoss: true, fly: true },
-    dragonBoss: { id: 'dragonBoss', name: 'Hỏa Long Cổ Đại', hpMult: 7.0, atkMult: 1.9, speed: 30, isBoss: true, fly: true }
+    slime: { id: 'slime', name: 'Slime Xanh', family: 'forest', role: 'Cận chiến', hpMult: 0.85, atkMult: 0.8, speed: 42 },
+    treant: { id: 'treant', name: 'Mộc Tinh', family: 'forest', role: 'Chống chịu', hpMult: 1.15, atkMult: 0.95, speed: 38, armor: 0.12 },
+    golem: { id: 'golem', name: 'Người Đá Quặng', family: 'stone', role: 'Chống chịu', hpMult: 1.35, atkMult: 1.1, speed: 34, armor: 0.22 },
+    bat: { id: 'bat', name: 'Dơi Bóng Đêm', family: 'magic', role: 'Bay nhanh', hpMult: 0.75, atkMult: 1.0, speed: 65, fly: true },
+    goblin: { id: 'goblin', name: 'Goblin Đạo Tặc', family: 'forest', role: 'Cận chiến', hpMult: 1.0, atkMult: 1.05, speed: 55 },
+    skeleton: { id: 'skeleton', name: 'Bộ Xương Chiến', family: 'stone', role: 'Cận chiến', hpMult: 1.15, atkMult: 1.15, speed: 46 },
+    orc: { id: 'orc', name: 'Orc Cuồng Nộ', family: 'stone', role: 'Cận chiến', hpMult: 1.4, atkMult: 1.25, speed: 40 },
+    darkKnight: { id: 'darkKnight', name: 'Hiệp Sĩ Đen', family: 'stone', role: 'Chống chịu', hpMult: 1.6, atkMult: 1.35, speed: 44, armor: 0.18 },
+    lich: { id: 'lich', name: 'Pháp Sư Xương', family: 'magic', role: 'Đánh xa', hpMult: 1.25, atkMult: 1.4, speed: 38, fly: true, ranged: true, range: 250, projColor: '#a855f7' },
+
+    // World 2+ Monsters
+    wolf: { id: 'wolf', name: 'Sói Bóng Tối', family: 'forest', role: 'Tốc độ', hpMult: 1.1, atkMult: 1.3, speed: 68 },
+    spider: { id: 'spider', name: 'Nhện Độc Hang Sâu', family: 'forest', role: 'Đánh xa', hpMult: 1.15, atkMult: 1.35, speed: 46, ranged: true, range: 230, projColor: '#4ade80' },
+    demon: { id: 'demon', name: 'Ác Ma Tro Tàn', family: 'stone', role: 'Cận chiến', hpMult: 1.5, atkMult: 1.45, speed: 48 },
+
+    // World 3+ Monsters
+    crystalGuard: { id: 'crystalGuard', name: 'Vệ Binh Pha Lê', family: 'magic', role: 'Chống chịu', hpMult: 1.75, atkMult: 1.3, speed: 34, armor: 0.28 },
+    voidGhost: { id: 'voidGhost', name: 'Bóng Ma Hư Không', family: 'magic', role: 'Đánh xa', hpMult: 1.3, atkMult: 1.55, speed: 42, fly: true, ranged: true, range: 270, projColor: '#38bdf8' },
+    yeti: { id: 'yeti', name: 'Người Tuyết Băng Giá', family: 'stone', role: 'Chống chịu', hpMult: 1.65, atkMult: 1.4, speed: 36, armor: 0.2 },
+    iceKnight: { id: 'iceKnight', name: 'Kỵ Sĩ Băng', family: 'magic', role: 'Cận chiến', hpMult: 1.55, atkMult: 1.5, speed: 46 },
+
+    // World 4+ Monsters
+    fallenAngel: { id: 'fallenAngel', name: 'Thiên Thần Sa Ngã', family: 'magic', role: 'Đánh xa', hpMult: 1.65, atkMult: 1.7, speed: 44, fly: true, ranged: true, range: 280, projColor: '#f43f5e' },
+    titan: { id: 'titan', name: 'Titan Hủy Diệt', family: 'stone', role: 'Chống chịu', hpMult: 2.1, atkMult: 1.6, speed: 30, armor: 0.3 },
+    aetherReaper: { id: 'aetherReaper', name: 'Tử Thần Aether', family: 'magic', role: 'Sát thủ', hpMult: 1.55, atkMult: 1.85, speed: 56, fly: true },
+
+    // Special & Bosses
+    mimic: { id: 'mimic', name: 'Rương Vàng', family: 'stone', role: 'Kho báu', hpMult: 1.2, atkMult: 0.4, speed: 35, isMimic: true },
+    orcBoss: { id: 'orcBoss', name: 'Đại Tướng Orc', family: 'stone', role: 'Boss', hpMult: 5.5, atkMult: 1.6, speed: 34, isBoss: true, bossSkill: 'roar' },
+    lichBoss: { id: 'lichBoss', name: 'Chúa Tể Xương', family: 'magic', role: 'Boss Triệu hồi', hpMult: 6.2, atkMult: 1.7, speed: 32, isBoss: true, fly: true, bossSkill: 'summon' },
+    spiderQueen: { id: 'spiderQueen', name: 'Vua Nhện Độc', family: 'forest', role: 'Boss Độc', hpMult: 6.4, atkMult: 1.75, speed: 36, isBoss: true, bossSkill: 'blast' },
+    dragonBoss: { id: 'dragonBoss', name: 'Hỏa Long Cổ Đại', family: 'stone', role: 'Boss Hỏa', hpMult: 7.0, atkMult: 1.9, speed: 30, isBoss: true, fly: true, bossSkill: 'blast' },
+    iceKing: { id: 'iceKing', name: 'Băng Vương Cổ Đại', family: 'magic', role: 'Boss Băng', hpMult: 7.4, atkMult: 1.95, speed: 30, isBoss: true, bossSkill: 'blast' },
+    aetherLord: { id: 'aetherLord', name: 'Ma Vương Aether', family: 'magic', role: 'Boss Tối Thượng', hpMult: 8.2, atkMult: 2.1, speed: 32, isBoss: true, fly: true, bossSkill: 'summon' }
   };
+
+  ns.WORLD_MONSTER_POOLS = {
+    1: {
+      forest: ['slime', 'treant', 'goblin'],
+      mine: ['bat', 'golem', 'skeleton'],
+      swamp: ['slime', 'treant', 'goblin'],
+      crystal: ['darkKnight', 'lich', 'golem'],
+      volcano: ['orc', 'demon', 'golem'],
+      glacier: ['skeleton', 'lich', 'yeti']
+    },
+    2: {
+      forest: ['wolf', 'spider', 'treant'],
+      mine: ['orc', 'darkKnight', 'golem'],
+      swamp: ['spider', 'wolf', 'slime'],
+      crystal: ['lich', 'darkKnight', 'voidGhost'],
+      volcano: ['demon', 'orc', 'darkKnight'],
+      glacier: ['yeti', 'iceKnight', 'lich']
+    },
+    3: {
+      forest: ['wolf', 'spider', 'voidGhost'],
+      mine: ['crystalGuard', 'demon', 'darkKnight'],
+      swamp: ['spider', 'voidGhost', 'orc'],
+      crystal: ['crystalGuard', 'voidGhost', 'lich'],
+      volcano: ['demon', 'titan', 'darkKnight'],
+      glacier: ['yeti', 'iceKnight', 'voidGhost']
+    },
+    4: {
+      forest: ['fallenAngel', 'aetherReaper', 'wolf'],
+      mine: ['titan', 'crystalGuard', 'demon'],
+      swamp: ['aetherReaper', 'spider', 'voidGhost'],
+      crystal: ['fallenAngel', 'crystalGuard', 'voidGhost'],
+      volcano: ['titan', 'demon', 'aetherReaper'],
+      glacier: ['iceKnight', 'fallenAngel', 'titan']
+    }
+  };
+
+  ns.WORLD_BOSSES = [
+    { id: 'worldDragon', tplId: 'dragonBoss', name: 'Long Thần Vĩnh Hằng', maxHpBase: 250000 },
+    { id: 'worldAether', tplId: 'aetherLord', name: 'Ma Vương Aether', maxHpBase: 400000 }
+  ];
 
   ns.SKILLS_DATA = [
     {
