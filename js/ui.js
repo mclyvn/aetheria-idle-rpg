@@ -81,6 +81,7 @@ window.Aetheria = window.Aetheria || {};
         invCap: $('inv-cap'),
         inventoryGrid: $('inventory-grid'),
         worldMapCanvas: $('world-map-canvas'),
+        worldTierBar: $('world-tier-bar'),
         worldNodeDetail: $('world-node-detail'),
         worldRadarList: $('world-radar-list'),
         craftList: $('craft-list'),
@@ -399,10 +400,11 @@ window.Aetheria = window.Aetheria || {};
       const s = this.eng.state;
       const zone = this.eng.getActiveZone();
       const resCfg = zone && zone.resource ? ns.GATHER_RESOURCES[zone.resource] : null;
-      const ws = s.world || { heroX: 620, heroY: 500 };
+      const ws = s.world || { mapTier: 1, heroX: 1380, heroY: 1100 };
+      const effLv = this.eng.getEffectiveStage();
       this.el.zoneName.textContent = `${zone.icon || ''} ${zone.name}${resCfg ? ' (' + resCfg.icon + ')' : ''}`;
       this.el.stageLabel.textContent = !s.pushMode && s.farmMapId
-        ? `Thám Hiểm (${Math.round(ws.heroX)}, ${Math.round(ws.heroY)}) • Wave ${s.wave}/9`
+        ? `Thám Hiểm Lv.${effLv} (${Math.round(ws.heroX)}, ${Math.round(ws.heroY)}) • Wave ${s.wave}/9`
         : `Ải ${s.stage} — Wave ${s.wave}/10`;
       this.el.waveBar.style.width = `${(s.wave / 10) * 100}%`;
 
@@ -891,8 +893,9 @@ window.Aetheria = window.Aetheria || {};
       const sel = this.selectedMapNode;
       const selKey = `${sel.type}:${sel.id || ''}:${sel.x || ''}:${sel.y || ''}`;
       const spawnSig = this.eng.worldSpawns.map((sp) => `${sp.uid}:${Math.floor(sp.ttl / 10)}`).join(',');
+      const curTier = (s.world && s.world.mapTier) || 1;
       const mapSig =
-        `${selKey}|${spawnSig}|${this.eng.worldScoutCd > 0}|` +
+        `${curTier}|${selKey}|${spawnSig}|${this.eng.worldScoutCd > 0}|` +
         `${s.pushMode}:${s.farmMapId}:${s.maxStage}:${cl.level}:${!!this.eng.dungeon}|` +
         Object.values(bld).join(',') +
         '|' +
@@ -901,6 +904,25 @@ window.Aetheria = window.Aetheria || {};
         ns.CRAFT_RECIPES.map((r) => Object.entries(r.costs).every(([k, a]) => (gRes[k] || 0) >= a)).join(',');
       if (this.lastMapSig === mapSig) return;
       this.lastMapSig = mapSig;
+
+      this.el.worldTierBar.innerHTML = ns.WORLD_MAPS.map((w) => {
+        const unlocked = s.maxStage >= w.unlockStage;
+        const active = curTier === w.tier;
+        return `
+          <button class="pixel-btn btn-xs ${active ? 'btn-shard' : unlocked ? 'btn-farm' : ''}" data-world-tier="${w.tier}" ${!unlocked ? 'disabled' : ''} title="${w.desc}">
+            ${w.icon} TG ${w.tier} (Lv.${w.minLv}-${w.maxLv})${unlocked ? '' : ` 🔒Ải ${w.unlockStage}`}
+          </button>
+        `;
+      }).join('');
+
+      this.el.worldTierBar.querySelectorAll('[data-world-tier]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.eng.selectWorldTier(Number(btn.dataset.worldTier));
+          this.worldMap.centerOn(ns.BASE_X, ns.BASE_Y);
+          this.lastMapSig = '';
+          this.dirty = true;
+        });
+      });
 
       const scoutBtn = document.getElementById('btn-wm-scout');
       if (scoutBtn) {
@@ -1075,14 +1097,16 @@ window.Aetheria = window.Aetheria || {};
           });
         }
       } else if (sel.type === 'ground') {
-        const biomeId = sel.biome || ns.getWorldBiome(sel.x, sel.y);
+        const tier = (s.world && s.world.mapTier) || 1;
+        const biomeId = sel.biome || ns.getWorldBiome(sel.x, sel.y, tier);
+        const localLv = ns.getWorldLevelAt(sel.x, sel.y, tier);
         const zCfg = ns.MAP_TYPES.find((m) => m.id === biomeId) || ns.MAP_TYPES[0];
         const resCfg = ns.GATHER_RESOURCES[zCfg.resource];
 
         this.el.worldNodeDetail.innerHTML = `
           <div class="node-detail-head">
             <div>
-              <strong style="color:${resCfg.color}">${zCfg.icon} Vùng ${zCfg.name} (${sel.x}, ${sel.y})</strong>
+              <strong style="color:${resCfg.color}">${zCfg.icon} Vùng ${zCfg.name} — Quái Lv.${localLv} (${sel.x}, ${sel.y})</strong>
               <div class="hint-text">Hero đang hành quân/treo máy tự do tại vùng này để khai thác ${resCfg.name} ${resCfg.icon}.</div>
             </div>
             <button class="pixel-btn btn-xs btn-farm" id="wn-march-xy">🧭 Hành Quân Lại</button>
