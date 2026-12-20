@@ -71,6 +71,14 @@ window.Aetheria = window.Aetheria || {};
         consumablesBar: $('consumables-bar'),
         miniFeed: $('mini-loot-feed'),
         invBadge: $('inv-badge'),
+        spBadge: $('sp-badge'),
+        forgePanel: $('forge-panel'),
+        forgeSkillBadge: $('forge-skill-badge'),
+        gemPanel: $('gem-panel'),
+        gemSkillBadge: $('gem-skill-badge'),
+        resourcesBag: $('resources-bag'),
+        heroLvSummary: $('hero-lv-summary'),
+        skillTreePanel: $('skill-tree-panel'),
         partyList: $('party-list'),
         upgradeList: $('upgrade-list'),
         statsGrid: $('hero-stats-grid'),
@@ -432,6 +440,11 @@ window.Aetheria = window.Aetheria || {};
       }
 
       this.el.invBadge.textContent = s.inventory.length;
+      const availSp = this.eng.getAvailableSkillPoints();
+      if (this.el.spBadge) {
+        this.el.spBadge.textContent = availSp;
+        this.el.spBadge.classList.toggle('hidden', availSp <= 0);
+      }
       this.el.autoSalvageSelect.value = String(s.autoSalvageBelow);
 
       const skillSig = ns.SKILLS_DATA.map((c) => `${c.id}:${s.skills[c.id].auto}`).join('|');
@@ -719,12 +732,21 @@ window.Aetheria = window.Aetheria || {};
 
     renderGearTab() {
       const s = this.eng.state;
+      if (!this.forgeSlot) this.forgeSlot = 'weapon';
+      if (this.forgeTier === undefined) this.forgeTier = 0;
+
+      const resSig = ns.RESOURCE_ORDER.map((k) => this.eng.getResourceCount(k)).join(',');
+      const gemSig = Object.keys(s.gems || {}).map((k) => `${k}:${s.gems[k]}`).join(',');
+      const skSig = `${s.heroLv}|${this.eng.getSkillNodeRank('smith_craft')}|${this.eng.getSkillNodeRank('smith_upgrade')}|${this.eng.getSkillNodeRank('gem_unlock')}|${this.eng.getSkillNodeRank('gem_socket')}`;
       const gearSig =
         (s.talents.slotPower || 0) +
         '|' +
-        ns.SLOT_ORDER.map((id) => `${s.slotEnhance[id]}:${s.dust >= this.eng.getSlotEnhanceCost(id)}:${s.equipped[id] ? s.equipped[id].uid + ':' + (s.equipped[id].stars || 0) : ''}`).join(',') +
+        s.gold + '|' + s.dust + '|' +
+        this.forgeSlot + ':' + this.forgeTier + '|' +
+        resSig + '|' + gemSig + '|' + skSig + '|' +
+        ns.SLOT_ORDER.map((id) => `${s.slotEnhance[id]}:${s.equipped[id] ? s.equipped[id].uid + ':' + (s.equipped[id].upgradeLv || 0) + ':' + JSON.stringify(s.equipped[id].sockets || []) : ''}`).join(',') +
         '|' +
-        s.inventory.map((i) => `${i.uid}:${i.stars || 0}`).join(',');
+        s.inventory.map((i) => `${i.uid}:${i.upgradeLv || 0}:${JSON.stringify(i.sockets || [])}`).join(',');
       if (this.lastGearSig === gearSig) return;
       this.lastGearSig = gearSig;
 
@@ -735,6 +757,14 @@ window.Aetheria = window.Aetheria || {};
         const cost = this.eng.getSlotEnhanceCost(slotId);
         const canAfford = s.dust >= cost;
         const rarCls = item ? `rarity-${item.rarity}` : '';
+        const upgTag = item && (item.upgradeLv || 0) > 0 ? ` <span style="color:#facc15">+${item.upgradeLv}</span>` : '';
+        const gemIcons = item && Array.isArray(item.sockets)
+          ? item.sockets.map((sk) => {
+              if (!sk) return '◇';
+              const g = ns.GEMS_DATA.find((x) => x.id === sk.gemId);
+              return g ? g.icon : '💎';
+            }).join('')
+          : '';
 
         return `
           <div class="equip-slot-card">
@@ -742,12 +772,12 @@ window.Aetheria = window.Aetheria || {};
               <div class="equip-slot-main" data-inspect-slot="${slotId}">
                 <div class="item-icon-box ${rarCls}">${cfg.icon}</div>
                 <div>
-                  <div class="${rarCls}" style="font-size:17px">${item ? item.name : `[Trống] ${cfg.label}`}</div>
-                  <div class="hint-text">Ô +${slotLv} (+${Math.round(slotLv * 16 * (1 + (s.talents.slotPower || 0) * 0.2))}%)</div>
+                  <div class="${rarCls}" style="font-size:16px">${item ? `${item.name}${upgTag}` : `[Trống] ${cfg.label}`}</div>
+                  <div class="hint-text">Ô +${slotLv}${gemIcons ? ` • Ngọc: ${gemIcons}` : ''}</div>
                 </div>
               </div>
               <button class="pixel-btn btn-xs ${canAfford ? 'btn-push' : ''}" data-enhance="${slotId}" ${canAfford ? '' : 'disabled'}>
-                Rèn (${ns.formatNum(cost)}✨)
+                Ô (${ns.formatNum(cost)}✨)
               </button>
             </div>
           </div>
@@ -768,6 +798,10 @@ window.Aetheria = window.Aetheria || {};
         });
       });
 
+      this.renderForgePanel();
+      this.renderGemPanel();
+      this.renderResourcesBag();
+
       this.el.invCount.textContent = s.inventory.length;
       this.el.invCap.textContent = s.invCap;
 
@@ -775,15 +809,16 @@ window.Aetheria = window.Aetheria || {};
         .map((item) => {
           const cfg = ns.SLOTS[item.slotId];
           const pow = this.eng.getItemPower(item);
-          const stars = item.stars || 0;
-          const canMerge = !!this.eng.findMergeDuplicate(item);
+          const upg = item.upgradeLv || 0;
+          const sockCount = Array.isArray(item.sockets) ? item.sockets.filter(Boolean).length : 0;
+          const maxSock = item.maxSockets || (Array.isArray(item.sockets) ? item.sockets.length : 0);
           return `
             <div class="inv-item rarity-${item.rarity}" data-uid="${item.uid}" title="${item.name}">
-              <span class="inv-item-lv">+${item.stage}</span>
-              ${stars > 0 ? `<span class="inv-item-stars">★${stars}</span>` : ''}
+              <span class="inv-item-lv">Lv.${item.stage}${upg > 0 ? ` +${upg}` : ''}</span>
+              ${maxSock > 0 ? `<span class="inv-item-stars">💎${sockCount}/${maxSock}</span>` : ''}
               <span style="font-size:22px">${cfg.icon}</span>
               <span class="inv-item-power">${ns.formatNum(pow)}</span>
-              ${canMerge ? `<span class="merge-badge" title="Có đồ giống nhau để gộp!">🔀</span>` : ''}
+              ${item.source === 'forged' ? `<span class="merge-badge" title="Đồ Rèn">⚒️</span>` : ''}
             </div>
           `;
         })
@@ -797,6 +832,133 @@ window.Aetheria = window.Aetheria || {};
       });
     }
 
+    renderForgePanel() {
+      const s = this.eng.state;
+      const smithLv = this.eng.getSkillNodeRank('smith_craft');
+      const effPct = Math.round(this.eng.getForgeEfficiency() * 100);
+      const maxRarName = ns.RARITIES[this.eng.getForgeUnlockRarity()].name;
+      if (this.el.forgeSkillBadge) {
+        this.el.forgeSkillBadge.textContent = smithLv > 0
+          ? `Nghề Rèn Lv.${smithLv} • Hiệu suất ${effPct}% • Mở khóa: ${maxRarName}`
+          : `Chưa nâng Nghề Rèn (Hiệu suất ${effPct}%, tối đa ${maxRarName})`;
+      }
+
+      const slotOpts = ns.SLOT_ORDER.map((id) => `<option value="${id}" ${this.forgeSlot === id ? 'selected' : ''}>${ns.SLOTS[id].icon} ${ns.SLOTS[id].label}</option>`).join('');
+      const tierOpts = ns.FORGE_TIERS.map((t) => `<option value="${t.tier}" ${this.forgeTier === t.tier ? 'selected' : ''}>Bậc ${t.tier + 1}: ${t.name} (Lv.${t.reqHeroLv}+)</option>`).join('');
+
+      const { gold, resCosts, tCfg } = this.eng.getForgeCost(this.forgeSlot, this.forgeTier);
+      const lvOk = (s.heroLv || 1) >= tCfg.reqHeroLv;
+      const goldOk = s.gold >= gold;
+      const resOk = this.eng.canAffordResources(resCosts);
+      const canForge = lvOk && goldOk && resOk && s.inventory.length < s.invCap;
+
+      const costHtml = Object.keys(resCosts).map((k) => {
+        const r = ns.RESOURCES[k] || { icon: '📦', name: k };
+        const have = this.eng.getResourceCount(k);
+        const need = resCosts[k];
+        return `<span style="color:${have >= need ? '#4ade80' : '#f87171'}">${r.icon} ${have}/${need}</span>`;
+      }).join(' ');
+
+      this.el.forgePanel.innerHTML = `
+        <div class="forge-controls">
+          <select id="forge-slot-sel" class="pixel-select">${slotOpts}</select>
+          <select id="forge-tier-sel" class="pixel-select">${tierOpts}</select>
+        </div>
+        <div class="forge-cost-row">
+          <div>
+            <span style="color:${goldOk ? '#ffd447' : '#f87171'}">🪙 ${ns.formatNum(gold)}</span> • ${costHtml}
+            ${!lvOk ? `<div class="hint-text" style="color:#f87171">Yêu cầu Hero Lv.${tCfg.reqHeroLv}</div>` : `<div class="hint-text">Chỉ số cố định Lv.${tCfg.stageEquiv} + 2~4 dòng ngẫu nhiên • ${tCfg.sockets[0]}–${tCfg.sockets[1]} lỗ ngọc</div>`}
+          </div>
+          <button id="btn-forge-now" class="pixel-btn btn-xs ${canForge ? 'btn-push' : ''}" ${canForge ? '' : 'disabled'}>⚒️ Rèn Ngay</button>
+        </div>
+      `;
+
+      document.getElementById('forge-slot-sel').addEventListener('change', (e) => {
+        this.forgeSlot = e.target.value;
+        this.dirty = true;
+      });
+      document.getElementById('forge-tier-sel').addEventListener('change', (e) => {
+        this.forgeTier = parseInt(e.target.value, 10) || 0;
+        this.dirty = true;
+      });
+      document.getElementById('btn-forge-now').addEventListener('click', () => {
+        this.eng.forgeItem(this.forgeSlot, this.forgeTier);
+        this.dirty = true;
+      });
+    }
+
+    renderGemPanel() {
+      const gemLv = this.eng.getSkillNodeRank('gem_unlock');
+      const sockRate = this.eng.getGemSocketSuccessRate();
+      const gemEff = Math.round(this.eng.getGemEfficiency() * 100);
+      if (this.el.gemSkillBadge) {
+        this.el.gemSkillBadge.textContent = gemLv > 0
+          ? `Nghề Ngọc Lv.${gemLv} • Hiệu suất ${gemEff}% • Khảm ${sockRate}%`
+          : `Chưa nâng Nghề Ngọc (Hiệu suất ${gemEff}%, Khảm ${sockRate}%)`;
+      }
+
+      const maxCraftTier = this.eng.getGemCraftMaxTier();
+      this.el.gemPanel.innerHTML = ns.GEMS_DATA.map((g) => {
+        const counts = [1, 2, 3, 4, 5].map((t) => {
+          const c = this.eng.getGemCount(g.id, t);
+          return c > 0 ? `<span style="color:${g.color}">C${t}:${c}</span>` : '';
+        }).filter(Boolean).join(' ');
+
+        const resCfg = ns.RESOURCES[g.craftRes] || { icon: '📦', name: g.craftRes };
+        const canT1 = this.eng.state.gold >= 60 && this.eng.canAffordResources({ crystal: g.craftCrystal, [g.craftRes]: 3 });
+        // Check if any higher tier upgrade (T1->T2..T5) is possible
+        let upgBtn = '';
+        for (let t = 2; t <= maxCraftTier; t++) {
+          if (this.eng.getGemCount(g.id, t - 1) >= 3) {
+            const cNeed = t * 2;
+            const canUp = this.eng.getResourceCount('crystal') >= cNeed;
+            upgBtn = `<button class="pixel-btn btn-xs ${canUp ? 'btn-shard' : ''}" data-gem-up="${g.id}:${t}" ${canUp ? '' : 'disabled'}>Ghép C${t} (3 C${t - 1}+${cNeed}💎)</button>`;
+            break;
+          }
+        }
+
+        return `
+          <div class="gem-row">
+            <div style="min-width:0;flex:1">
+              <div>${g.icon} <strong style="color:${g.color}">${g.name}</strong> <small class="hint-text">(+${g.baseVal}${g.unit} ${g.statLabel})</small></div>
+              <div class="hint-text">${counts || 'Chưa có viên nào'} • Chế C1: 60🪙 ${g.craftCrystal}💎 3${resCfg.icon}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">
+              ${upgBtn}
+              <button class="pixel-btn btn-xs ${canT1 ? 'btn-push' : ''}" data-gem-craft="${g.id}" ${canT1 ? '' : 'disabled'}>Chế C1</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      this.el.gemPanel.querySelectorAll('[data-gem-craft]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.eng.craftGem(btn.dataset.gemCraft, 1);
+          this.dirty = true;
+        });
+      });
+      this.el.gemPanel.querySelectorAll('[data-gem-up]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [gid, t] = btn.dataset.gemUp.split(':');
+          this.eng.craftGem(gid, parseInt(t, 10));
+          this.dirty = true;
+        });
+      });
+    }
+
+    renderResourcesBag() {
+      this.el.resourcesBag.innerHTML = ns.RESOURCE_ORDER.map((k) => {
+        const r = ns.RESOURCES[k];
+        const amt = this.eng.getResourceCount(k);
+        return `
+          <div class="res-chip" title="${r.name}: ${r.desc}">
+            <span>${r.icon} ${r.name}</span>
+            <strong style="color:${r.color}">${ns.formatNum(amt)}</strong>
+          </div>
+        `;
+      }).join('');
+    }
+
     openItemModal(item, isEquipped) {
       const rar = ns.RARITIES[item.rarity];
       const cfg = ns.SLOTS[item.slotId];
@@ -804,8 +966,11 @@ window.Aetheria = window.Aetheria || {};
       const pow = this.eng.getItemPower(item);
       const curPow = this.eng.getItemPower(curEquipped);
       const diff = pow - curPow;
+      const upgLv = item.upgradeLv || 0;
+      const upgMult = 1 + upgLv * 0.12;
+      const effectiveMain = Math.round(item.mainVal * upgMult);
 
-      this.el.modalItemName.textContent = `${cfg.icon} ${item.name}`;
+      this.el.modalItemName.textContent = `${cfg.icon} ${item.name}${upgLv > 0 ? ` +${upgLv}` : ''}`;
       this.el.modalItemName.style.color = rar.color;
 
       let diffHtml = '';
@@ -816,71 +981,128 @@ window.Aetheria = window.Aetheria || {};
 
       const affHtml = item.affixes.length
         ? item.affixes.map((a) => `<div>• +${a.val}${a.unit} ${a.label}</div>`).join('')
-        : '<div class="hint-text">Không có dòng phụ</div>';
+        : '<div class="hint-text">Không có dòng ngẫu nhiên</div>';
 
       const specHtml = item.special
         ? `<div style="color:#fb923c;margin-top:4px">★ [${item.special.name}]: ${item.special.desc}</div>`
         : '';
 
-      const stars = item.stars || 0;
-      const mergeDup = this.eng.findMergeDuplicate(item);
-      const eqMatchesInv = !isEquipped && curEquipped && this.eng.canMergePair(curEquipped, item);
+      // Upgrade section
+      const upgCost = this.eng.getItemUpgradeCost(item);
+      const upgRate = this.eng.getUpgradeSuccessRate(item);
+      const smithUpgLv = this.eng.getSkillNodeRank('smith_upgrade');
+      const canUpg =
+        upgLv < 15 &&
+        this.eng.state.gold >= upgCost.gold &&
+        this.eng.state.dust >= upgCost.dust &&
+        this.eng.getResourceCount('ore') >= upgCost.ore &&
+        (upgCost.shadowDust === 0 || this.eng.getResourceCount('shadowDust') >= upgCost.shadowDust);
 
-      let mergePreviewHtml = '';
-      if (mergeDup) {
-        const prev = this.eng.previewMerge(item, mergeDup);
-        mergePreviewHtml = `<div style="color:#facc15;border:1px dashed #6b3fa0;padding:4px;margin-top:4px">🔀 Có thể gộp → <strong>★${prev.stars}</strong> (${MAIN_STAT_LABELS[item.mainStat]}: ${ns.formatNum(item.mainVal)} → <strong>${ns.formatNum(prev.mainVal)}</strong>)</div>`;
-      } else if (eqMatchesInv) {
-        const prev = this.eng.previewMerge(curEquipped, item);
-        mergePreviewHtml = `<div style="color:#facc15;border:1px dashed #6b3fa0;padding:4px;margin-top:4px">🔀 Có thể gộp thẳng vào đồ đang mặc → <strong>★${prev.stars}</strong> (${ns.formatNum(curEquipped.mainVal)} → <strong>${ns.formatNum(prev.mainVal)}</strong>)</div>`;
+      const upgHtml =
+        upgLv >= 15
+          ? `<div style="color:#4ade80;margin-top:4px">🔨 Đã đạt cấp cường hóa tối đa (+15)!</div>`
+          : `<div style="border-top:1px solid #353e59;padding-top:6px;margin-top:4px">
+               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                 <span>🔨 Nâng cấp +${upgLv} → +${upgLv + 1} <strong style="color:${upgRate >= 70 ? '#4ade80' : '#fb923c'}">(${upgRate}%)</strong></span>
+                 <button class="pixel-btn btn-xs ${canUpg ? 'btn-push' : ''}" id="m-upg-item" ${canUpg ? '' : 'disabled'}>Nâng Cấp</button>
+               </div>
+               <div class="hint-text">Phí: ${ns.formatNum(upgCost.gold)}🪙 ${upgCost.dust}✨ ${upgCost.ore}🪨${upgCost.shadowDust > 0 ? ` ${upgCost.shadowDust}🌑` : ''}${smithUpgLv === 0 ? ' • (Chưa nâng Nghề Rèn: phí cao & tỉ lệ thấp)' : ''}</div>
+             </div>`;
+
+      // Gem Sockets section
+      if (!Array.isArray(item.sockets)) {
+        item.sockets = new Array(item.maxSockets || (item.rarity >= 1 ? 1 : 0)).fill(null);
+      }
+      const sockRate = this.eng.getGemSocketSuccessRate();
+      const gemEff = Math.round(this.eng.getGemEfficiency() * 100);
+      const ownedGems = [];
+      for (const g of ns.GEMS_DATA) {
+        for (let t = 1; t <= 5; t++) {
+          const cnt = this.eng.getGemCount(g.id, t);
+          if (cnt > 0) ownedGems.push({ gem: g, tier: t, count: cnt });
+        }
       }
 
+      const socketsHtml =
+        item.sockets.length === 0
+          ? `<div class="hint-text" style="margin-top:4px">💎 Trang bị cơ bản không có lỗ khảm ngọc.</div>`
+          : `<div style="border-top:1px solid #353e59;padding-top:6px;margin-top:4px">
+               <div>💎 Lỗ Khảm Ngọc (${item.sockets.filter(Boolean).length}/${item.sockets.length}) • Tỉ lệ: <strong>${sockRate}%</strong> • Hiệu suất: <strong>${gemEff}%</strong></div>
+               <div class="socket-row">
+                 ${item.sockets
+                   .map((sk, idx) => {
+                     if (sk) {
+                       const g = ns.GEMS_DATA.find((x) => x.id === sk.gemId);
+                       const val = Math.round(g.baseVal * (ns.GEM_TIER_MULT[sk.tier - 1] || 1) * this.eng.getGemEfficiency());
+                       return `<span class="socket-pill filled">${g.icon} ${g.name} C${sk.tier} (+${val}${g.unit} ${g.statLabel}) <button class="pixel-btn btn-xs btn-neutral" data-unsocket="${idx}">Tháo</button></span>`;
+                     }
+                     if (ownedGems.length === 0) {
+                       return `<span class="socket-pill">◇ Trống (Chưa có ngọc)</span>`;
+                     }
+                     const opts = ownedGems
+                       .map((og) => `<option value="${og.gem.id}:${og.tier}">${og.gem.icon} ${og.gem.name} C${og.tier} (x${og.count})</option>`)
+                       .join('');
+                     return `<span class="socket-pill"><select class="pixel-select" data-sock-sel="${idx}">${opts}</select><button class="pixel-btn btn-xs btn-push" data-socket="${idx}">Khảm</button></span>`;
+                   })
+                   .join('')}
+               </div>
+             </div>`;
+
+      const sourceLabel = item.source === 'forged' ? '⚒️ Đồ Rèn' : '👹 Rớt từ Quái (Cơ bản)';
       this.el.modalItemBody.innerHTML = `
-        <div style="color:${rar.color}">Độ hiếm: ${rar.name}${stars > 0 ? ` • ★${stars}/5` : ''} • Lực chiến: ${ns.formatNum(pow)}</div>
+        <div style="color:${rar.color}">${rar.name} • ${sourceLabel} • Lực chiến: ${ns.formatNum(pow)}</div>
         ${diffHtml}
         <div style="border-top:1px solid #353e59;padding-top:4px">
-          <strong>Chỉ số chính: +${ns.formatNum(item.mainVal)} ${MAIN_STAT_LABELS[item.mainStat]}</strong>
+          <strong>Chỉ số cố định: +${ns.formatNum(effectiveMain)} ${MAIN_STAT_LABELS[item.mainStat]}</strong>
+          ${upgLv > 0 ? `<small class="hint-text"> (Gốc ${ns.formatNum(item.mainVal)} +${upgLv * 12}%)</small>` : ''}
         </div>
         <div>${affHtml}</div>
         ${specHtml}
-        ${mergePreviewHtml}
+        ${upgHtml}
+        ${socketsHtml}
       `;
 
+      const upgBtn = document.getElementById('m-upg-item');
+      if (upgBtn) {
+        upgBtn.addEventListener('click', () => {
+          this.eng.upgradeItem(item.uid, isEquipped);
+          this.dirty = true;
+          this.openItemModal(item, isEquipped);
+        });
+      }
+
+      this.el.modalItemBody.querySelectorAll('[data-socket]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.socket, 10);
+          const sel = this.el.modalItemBody.querySelector(`[data-sock-sel="${idx}"]`);
+          if (!sel) return;
+          const [gid, t] = sel.value.split(':');
+          this.eng.socketGem(item.uid, isEquipped, idx, gid, parseInt(t, 10));
+          this.dirty = true;
+          this.openItemModal(item, isEquipped);
+        });
+      });
+
+      this.el.modalItemBody.querySelectorAll('[data-unsocket]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.unsocket, 10);
+          this.eng.unsocketGem(item.uid, isEquipped, idx);
+          this.dirty = true;
+          this.openItemModal(item, isEquipped);
+        });
+      });
+
       if (isEquipped) {
-        this.el.modalItemActions.innerHTML = `
-          ${mergeDup ? `<button class="pixel-btn btn-shard" id="m-merge">🔀 Gộp (+1★)</button>` : ''}
-          <button class="pixel-btn btn-neutral" id="m-ok">Đóng</button>
-        `;
-        if (mergeDup) {
-          document.getElementById('m-merge').addEventListener('click', () => {
-            this.eng.mergeItems(item.uid, mergeDup.uid, true);
-            this.el.itemModal.classList.add('hidden');
-            this.dirty = true;
-          });
-        }
+        this.el.modalItemActions.innerHTML = `<button class="pixel-btn btn-neutral" id="m-ok">Đóng</button>`;
         document.getElementById('m-ok').addEventListener('click', () => this.el.itemModal.classList.add('hidden'));
       } else {
-        const dustGain = Math.round(rar.dust * (1 + (this.eng.state.talents.gold || 0) * 0.3));
+        const salvMult = 1 + this.eng.getSkillNodeRank('smith_salvage') * 0.2;
+        const dustGain = Math.round(rar.dust * (1 + (this.eng.state.talents.gold || 0) * 0.3) * salvMult);
+        const oreGain = Math.max(1, Math.round((1 + item.rarity) * salvMult));
         this.el.modalItemActions.innerHTML = `
-          ${mergeDup ? `<button class="pixel-btn btn-shard" id="m-merge-inv">🔀 Gộp (+1★)</button>` : ''}
-          ${eqMatchesInv ? `<button class="pixel-btn btn-shard" id="m-merge-eq">🔀 Gộp vào Đang Mặc</button>` : ''}
-          <button class="pixel-btn btn-danger" id="m-salvage">Rã (+${dustGain}✨)</button>
+          <button class="pixel-btn btn-danger" id="m-salvage">Rã (+${dustGain}✨ +${oreGain}🪨)</button>
           <button class="pixel-btn btn-push" id="m-equip">Trang Bị</button>
         `;
-        if (mergeDup) {
-          document.getElementById('m-merge-inv').addEventListener('click', () => {
-            this.eng.mergeItems(item.uid, mergeDup.uid, false);
-            this.el.itemModal.classList.add('hidden');
-            this.dirty = true;
-          });
-        }
-        if (eqMatchesInv) {
-          document.getElementById('m-merge-eq').addEventListener('click', () => {
-            this.eng.mergeItems(curEquipped.uid, item.uid, true);
-            this.el.itemModal.classList.add('hidden');
-            this.dirty = true;
-          });
-        }
         document.getElementById('m-salvage').addEventListener('click', () => {
           this.eng.salvageItem(item.uid);
           this.el.itemModal.classList.add('hidden');
@@ -1311,8 +1533,89 @@ window.Aetheria = window.Aetheria || {};
       }).join('');
     }
 
+    renderSkillTreePanel() {
+      const s = this.eng.state;
+      const lv = s.heroLv || 1;
+      const exp = s.heroExp || 0;
+      const need = this.eng.getHeroExpNeeded(lv);
+      const avail = this.eng.getAvailableSkillPoints();
+      const spent = this.eng.getSpentSkillPoints();
+      const maxSp = this.eng.getMaxSkillPoints();
+      const resetCost = 100 + spent * 25;
+
+      if (this.el.heroLvSummary) {
+        this.el.heroLvSummary.textContent = `Hero Lv.${lv} (${ns.formatNum(exp)}/${ns.formatNum(need)} EXP)`;
+      }
+
+      const skSig = `${lv}|${Math.floor(exp / 10)}|${avail}|${spent}|${s.gold >= resetCost}|` +
+        ns.SKILL_NODES.map((n) => this.eng.getSkillNodeRank(n.id)).join(',');
+      if (this.lastSkillTreeSig === skSig) return;
+      this.lastSkillTreeSig = skSig;
+
+      const branchesHtml = ns.SKILL_BRANCHES.map((br) => {
+        const nodes = ns.SKILL_NODES.filter((n) => n.branch === br.id);
+        const brSpent = nodes.reduce((sum, n) => sum + this.eng.getSkillNodeRank(n.id), 0);
+        const brMax = nodes.reduce((sum, n) => sum + n.maxRank, 0);
+        const nodesHtml = nodes.map((n) => {
+          const rank = this.eng.getSkillNodeRank(n.id);
+          const maxed = rank >= n.maxRank;
+          const canUp = !maxed && avail >= 1;
+          return `
+            <div class="skill-node-row">
+              <div class="upg-info">
+                <span class="upg-title">${n.icon} ${n.name} <small>(${rank}/${n.maxRank})</small></span>
+                <span class="upg-sub">${n.desc}</span>
+              </div>
+              <button class="pixel-btn btn-xs ${canUp ? 'btn-push' : ''}" data-sk-node="${n.id}" ${canUp ? '' : 'disabled'}>
+                ${maxed ? 'MAX' : '+1 SP'}
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="skill-branch-card">
+            <div class="skill-branch-title" style="color:${br.color}">
+              <span>${br.icon} ${br.name} (${brSpent}/${brMax} SP)</span>
+              <small class="hint-text">${br.desc}</small>
+            </div>
+            ${nodesHtml}
+          </div>
+        `;
+      }).join('');
+
+      this.el.skillTreePanel.innerHTML = `
+        <div class="skill-sp-header">
+          <div>
+            <strong>Điểm Kỹ Năng (SP): <span style="color:#facc15">${avail}</span></strong>
+            <span class="hint-text"> (Đã dùng ${spent}/${maxSp} • Giới hạn tối đa ${ns.MAX_SKILL_POINTS} SP — chỉ đủ nâng Chiến Đấu + 1 Nghề Phụ)</span>
+          </div>
+          <button class="pixel-btn btn-xs btn-danger" id="btn-reset-sp" ${spent > 0 && s.gold >= resetCost ? '' : 'disabled'}>
+            🔄 Tẩy Điểm (${ns.formatNum(resetCost)}🪙)
+          </button>
+        </div>
+        ${branchesHtml}
+      `;
+
+      this.el.skillTreePanel.querySelectorAll('[data-sk-node]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.eng.upgradeSkillNode(btn.dataset.skNode);
+          this.dirty = true;
+        });
+      });
+
+      const resetBtn = document.getElementById('btn-reset-sp');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          this.eng.resetSkillTree();
+          this.dirty = true;
+        });
+      }
+    }
+
     renderSkillsTab() {
       const s = this.eng.state;
+      this.renderSkillTreePanel();
       this.el.skillsUpgradeList.innerHTML = ns.SKILLS_DATA.map((cfg) => {
         const sObj = s.skills[cfg.id];
         const cost = this.eng.getSkillUpgradeCost(cfg.id);
