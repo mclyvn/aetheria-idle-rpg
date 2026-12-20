@@ -95,6 +95,85 @@ window.Aetheria = window.Aetheria || {};
     crystal: { id: 'crystal', name: 'Pha Lê', icon: '💎', color: '#38bdf8' }
   };
 
+  // Hệ thống tài nguyên mở rộng (dễ dàng thêm loại mới sau này)
+  ns.RESOURCES = {
+    wood: { id: 'wood', name: 'Gỗ Nguyên Sinh', icon: '🪵', color: '#c08457', category: 'gather', tier: 1, desc: 'Khai thác từ Rừng & quái thảo nguyên' },
+    ore: { id: 'ore', name: 'Quặng Sắt', icon: '🪨', color: '#94a3b8', category: 'gather', tier: 1, desc: 'Khai thác từ Hầm Mỏ & dùng để rèn/cường hóa' },
+    herb: { id: 'herb', name: 'Thảo Dược', icon: '🌿', color: '#4ade80', category: 'gather', tier: 1, desc: 'Thu thập từ Đồng Cỏ & chế thuốc' },
+    crystal: { id: 'crystal', name: 'Pha Lê Thô', icon: '💎', color: '#38bdf8', category: 'gather', tier: 2, desc: 'Thu thập từ Tàn Tích & dùng để chế Ngọc' },
+    slimeGel: { id: 'slimeGel', name: 'Nhựa Quái', icon: '🟢', color: '#84cc16', category: 'mob', tier: 1, desc: 'Rớt từ Slime & quái Đầm Lầy' },
+    beastHide: { id: 'beastHide', name: 'Da Thú', icon: '🐾', color: '#d97706', category: 'mob', tier: 1, desc: 'Rớt từ Sói, Goblin, Orc ở Rừng & Đồng Cỏ' },
+    boneShard: { id: 'boneShard', name: 'Mảnh Xương', icon: '🦴', color: '#e2e8f0', category: 'mob', tier: 2, desc: 'Rớt từ Bộ Xương, Xác Ướp ở Hầm Mỏ' },
+    emberCore: { id: 'emberCore', name: 'Than Hỏa', icon: '🔥', color: '#fb923c', category: 'mob', tier: 3, desc: 'Rớt từ Tiểu Quỷ Lửa, Rồng & Vùng Dung Nham' },
+    frostEssence: { id: 'frostEssence', name: 'Tinh Chất Băng', icon: '❄️', color: '#67e8f9', category: 'mob', tier: 3, desc: 'Rớt từ Tinh Linh Băng & Vùng Tuyết' },
+    shadowDust: { id: 'shadowDust', name: 'Bụi Hắc Ám', icon: '🌑', color: '#c084fc', category: 'mob', tier: 4, desc: 'Rớt từ Pháp Sư, Quái Tinh Anh & Boss' }
+  };
+
+  ns.RESOURCE_ORDER = Object.keys(ns.RESOURCES);
+
+  ns.BIOME_MOB_DROPS = {
+    forest: ['beastHide', 'slimeGel'],
+    mine: ['boneShard', 'ore'],
+    swamp: ['slimeGel', 'herb'],
+    ruins: ['shadowDust', 'crystal'],
+    lava: ['emberCore', 'boneShard'],
+    tundra: ['frostEssence', 'crystal'],
+    void: ['shadowDust', 'emberCore']
+  };
+
+  ns.GEMS_DATA = [
+    { id: 'ruby', name: 'Hồng Ngọc', icon: '🔴', color: '#f87171', statKey: 'atk', statLabel: 'ATK', baseVal: 14, unit: '', craftRes: 'emberCore', craftCrystal: 4, desc: 'Tăng Sát Thương Tấn Công' },
+    { id: 'sapphire', name: 'Lam Ngọc', icon: '🔵', color: '#60a5fa', statKey: 'hp', statLabel: 'Max HP', baseVal: 90, unit: '', craftRes: 'frostEssence', craftCrystal: 4, desc: 'Tăng Máu Tối Đa' },
+    { id: 'emerald', name: 'Lục Ngọc', icon: '🟢', color: '#4ade80', statKey: 'aspd', statLabel: 'Tốc Đánh', baseVal: 5, unit: '%', craftRes: 'slimeGel', craftCrystal: 3, desc: 'Tăng Tốc Độ Đánh' },
+    { id: 'topaz', name: 'Hoàng Ngọc', icon: '🟡', color: '#facc15', statKey: 'critDmg', statLabel: 'ST Bạo', baseVal: 16, unit: '%', craftRes: 'beastHide', craftCrystal: 3, desc: 'Tăng Sát Thương Bạo Kích' },
+    { id: 'onyx', name: 'Huyền Ngọc', icon: '🟣', color: '#c084fc', statKey: 'def', statLabel: 'Giáp', baseVal: 7, unit: '', craftRes: 'boneShard', craftCrystal: 3, desc: 'Tăng Phòng Thủ' }
+  ];
+
+  ns.GEM_TIER_MULT = [1, 1.8, 3.2, 5.5, 9.5];
+
+  ns.FORGE_TIERS = [
+    { tier: 0, name: 'Sơ Cấp', stageEquiv: 3, reqHeroLv: 1, minRarity: 1, maxRarity: 2, sockets: [1, 1], gold: 40, resMult: 1 },
+    { tier: 1, name: 'Tinh Luyện', stageEquiv: 10, reqHeroLv: 6, minRarity: 1, maxRarity: 3, sockets: [1, 2], gold: 140, resMult: 2 },
+    { tier: 2, name: 'Kiệt Tác', stageEquiv: 20, reqHeroLv: 14, minRarity: 2, maxRarity: 4, sockets: [2, 2], gold: 420, resMult: 3.5 },
+    { tier: 3, name: 'Thánh Vật', stageEquiv: 32, reqHeroLv: 24, minRarity: 3, maxRarity: 5, sockets: [2, 3], gold: 1100, resMult: 5.5 },
+    { tier: 4, name: 'Thần Khí', stageEquiv: 45, reqHeroLv: 34, minRarity: 3, maxRarity: 5, sockets: [3, 3], gold: 2600, resMult: 8 }
+  ];
+
+  ns.FORGE_SLOT_COSTS = {
+    weapon: { ore: 5, wood: 3, beastHide: 2 },
+    armor: { ore: 6, beastHide: 3, boneShard: 2 },
+    helmet: { ore: 4, boneShard: 3, slimeGel: 2 },
+    boots: { wood: 4, beastHide: 4, slimeGel: 2 },
+    ring: { crystal: 3, emberCore: 2, shadowDust: 1 },
+    amulet: { crystal: 3, frostEssence: 2, shadowDust: 1 }
+  };
+
+  ns.MAX_SKILL_POINTS = 35;
+
+  ns.SKILL_BRANCHES = [
+    { id: 'combat', name: 'Chiến Đấu', icon: '⚔️', color: '#f87171', desc: 'Tăng sức mạnh trực chiến (ATK, HP, Bạo, Tốc đánh)' },
+    { id: 'smith', name: 'Nghề Rèn', icon: '⚒️', color: '#fb923c', desc: 'Mở khóa rèn đồ phẩm chất cao, tăng tỉ lệ & giảm phí nâng cấp' },
+    { id: 'gem', name: 'Nghề Ngọc', icon: '💎', color: '#38bdf8', desc: 'Mở khóa chế ngọc cấp cao, tăng tỉ lệ khảm & hiệu suất ngọc' }
+  ];
+
+  ns.SKILL_NODES = [
+    // Combat (18 SP max)
+    { id: 'combat_might', branch: 'combat', name: 'Cường Lực', icon: '💪', maxRank: 5, desc: '+6% ATK tổng mỗi cấp' },
+    { id: 'combat_vitality', branch: 'combat', name: 'Sinh Lực', icon: '❤️', maxRank: 5, desc: '+6% Max HP & +5% Hồi máu mỗi cấp' },
+    { id: 'combat_precision', branch: 'combat', name: 'Chuẩn Xác', icon: '🎯', maxRank: 4, desc: '+2.5% Tỷ lệ Bạo & +12% ST Bạo mỗi cấp' },
+    { id: 'combat_swiftness', branch: 'combat', name: 'Thần Tốc', icon: '⚡', maxRank: 4, desc: '+4% Tốc Đánh & +6% ST Kỹ năng mỗi cấp' },
+    // Blacksmithing (17 SP max)
+    { id: 'smith_craft', branch: 'smith', name: 'Khai Mở Lò Rèn', icon: '🔨', maxRank: 5, desc: 'Mở khóa rèn đồ phẩm chất cao (Lv.1-5) & +7% chỉ số cố định đồ rèn/cấp' },
+    { id: 'smith_affix', branch: 'smith', name: 'Tôi Luyện Dòng Ẩn', icon: '✨', maxRank: 4, desc: '+15% giá trị dòng ngẫu nhiên & tăng cơ hội thêm dòng khi rèn' },
+    { id: 'smith_upgrade', branch: 'smith', name: 'Bậc Thầy Cường Hóa', icon: '🛡️', maxRank: 4, desc: '+10% tỉ lệ thành công nâng cấp & -10% tài nguyên tiêu hao/cấp' },
+    { id: 'smith_salvage', branch: 'smith', name: 'Tái Chế Tinh Hoa', icon: '♻️', maxRank: 4, desc: '+20% tài nguyên khi rã đồ & +10% cơ hội rèn ra thêm lỗ ngọc' },
+    // Jewelcrafting (17 SP max)
+    { id: 'gem_unlock', branch: 'gem', name: 'Chế Tác Ngọc', icon: '💠', maxRank: 5, desc: 'Mở khóa tinh luyện Ngọc Cấp 1→5 & +10% hiệu suất chỉ số Ngọc/cấp' },
+    { id: 'gem_socket', branch: 'gem', name: 'Thuật Khảm Ngọc', icon: '🔮', maxRank: 4, desc: '+10% tỉ lệ thành công khi khảm ngọc & giảm rủi ro vỡ ngọc/cấp' },
+    { id: 'gem_polish', branch: 'gem', name: 'Cộng Hưởng Pha Lê', icon: '🌟', maxRank: 4, desc: '+8% chỉ số cộng hưởng trên trang bị đã khảm đủ ngọc mỗi cấp' },
+    { id: 'gem_extract', branch: 'gem', name: 'Khai Khoáng Pha Lê', icon: '⛏️', maxRank: 4, desc: '+15% tỉ lệ rớt Pha Lê & Ngọc thô từ quái mỗi cấp' }
+  ];
+
   ns.MAP_TYPES = [
     {
       id: 'forest',
