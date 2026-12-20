@@ -39,6 +39,7 @@ window.Aetheria = window.Aetheria || {};
       wave: 1,
       pushMode: true,
       bossFailed: false,
+      restingAtCamp: false,
       statLv: { atk: 0, hp: 0, def: 0, crit: 0, goldFind: 0, mp: 0 },
       consumables: { hpPot: 3, mpPot: 2, regenScroll: 1 },
       autoHpPot: false,
@@ -505,6 +506,8 @@ window.Aetheria = window.Aetheria || {};
         (buffs.manaBlessing > 0 && manaSpec ? manaSpec.pct / 100 : 0) +
         (buffs.guildValor > 0 ? 0.6 : 0);
 
+      const campMult = s.restingAtCamp ? 2 : 1;
+
       return {
         atk: Math.round(atk),
         maxHp: Math.round(maxHp),
@@ -520,8 +523,9 @@ window.Aetheria = window.Aetheria || {};
         bossDmgPct,
         skillDmgMult: bldSkillMult * (1 + skSwift * 0.06),
         fullHpSeconds,
-        hpRegen: baseHpRegen * hpRegenMult,
-        mpRegen: baseMpRegen * mpRegenMult,
+        campMult,
+        hpRegen: baseHpRegen * hpRegenMult * campMult,
+        mpRegen: baseMpRegen * mpRegenMult * campMult,
         specials
       };
     }
@@ -1296,6 +1300,7 @@ window.Aetheria = window.Aetheria || {};
       this.enemyProjectiles = [];
       this.bossTimer = 0;
       const s = this.state;
+      if (s.restingAtCamp && !this.dungeon) return;
 
       if (this.dungeon) {
         this.spawnDungeonWave();
@@ -1594,10 +1599,10 @@ window.Aetheria = window.Aetheria || {};
         }
       }
 
-      const engaged = frontEnemy && minDist <= meleeRange + (frontEnemy.isBoss ? 22 : 0);
+      const engaged = this.state.restingAtCamp || (frontEnemy && minDist <= meleeRange + (frontEnemy.isBoss ? 22 : 0));
 
-      // Scroll world & march when not engaged
-      if (!engaged) {
+      // Scroll world & march when not engaged (and not resting at camp)
+      if (!engaged && !this.state.restingAtCamp) {
         const marchSpeed = 95;
         this.worldScroll += marchSpeed * dt;
         for (const e of this.enemies) {
@@ -1895,8 +1900,8 @@ window.Aetheria = window.Aetheria || {};
         }
       }
 
-      // Wave progression check
-      if (this.enemies.length === 0) {
+      // Wave progression check (paused while resting at Camp)
+      if (this.enemies.length === 0 && !this.state.restingAtCamp) {
         this.waveDelayTimer += dt;
         if (this.waveDelayTimer >= 0.45) {
           this.waveDelayTimer = 0;
@@ -2189,13 +2194,42 @@ window.Aetheria = window.Aetheria || {};
         return;
       }
       const st = this.getStats();
-      this.heroHp = Math.max(1, Math.round(st.maxHp * 0.15));
+      this.heroHp = Math.max(1, Math.round(st.maxHp * 0.1));
       this.heroShield = 0;
       this.state.pushMode = false;
       this.state.bossFailed = true;
+      this.state.restingAtCamp = true;
       this.state.wave = 1;
-      this.log(`${reason} (Đang hồi máu theo thời gian thực — dùng Bình Máu hoặc Buff để hồi nhanh!)`, '#fb923c');
+      this.enemies = [];
+      this.enemyProjectiles = [];
+      this.projectiles = [];
+      this.bossTimer = 0;
+      this.log(`⛺ ${reason} Đã rút về Trại Nghỉ (Hồi HP & MP x2, không đánh quái).`, '#4ade80');
+      this.markDirty();
+    }
+
+    enterCamp() {
+      if (this.dungeon) return;
+      this.state.restingAtCamp = true;
+      this.enemies = [];
+      this.enemyProjectiles = [];
+      this.projectiles = [];
+      this.bossTimer = 0;
+      this.log('⛺ Đã về Trại Nghỉ! Tốc độ hồi HP & MP tăng x2 và tạm ngừng đánh quái.', '#4ade80');
+      this.markDirty();
+    }
+
+    leaveCamp() {
+      if (!this.state.restingAtCamp) return;
+      this.state.restingAtCamp = false;
+      this.log('⚔️ Rời Trại Nghỉ, tiếp tục hành quân chiến đấu!', '#66e3ff');
       this.spawnWave();
+      this.markDirty();
+    }
+
+    toggleCamp() {
+      if (this.state.restingAtCamp) this.leaveCamp();
+      else this.enterCamp();
     }
 
     castSkill(skillId) {
@@ -2694,6 +2728,7 @@ window.Aetheria = window.Aetheria || {};
     }
 
     toggleMode() {
+      this.state.restingAtCamp = false;
       this.state.pushMode = !this.state.pushMode;
       this.state.bossFailed = false;
       if (this.state.pushMode) {
@@ -2705,6 +2740,7 @@ window.Aetheria = window.Aetheria || {};
     }
 
     retryBoss() {
+      this.state.restingAtCamp = false;
       this.state.pushMode = true;
       this.state.farmMapId = null;
       this.state.bossFailed = false;
