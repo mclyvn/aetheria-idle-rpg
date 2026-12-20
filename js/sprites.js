@@ -316,10 +316,39 @@ window.Aetheria = window.Aetheria || {};
     '............'
   ];
 
+  const WOLF_GRID = [
+    '..K......K..',
+    '.KKK....KKK.',
+    '.GGGGGGGGGG.',
+    'GGRRGGGGRRGG',
+    'GGGGGGGGGGGG',
+    '.GGGGGGGGGG.',
+    '..GGWWWWGG..',
+    '..GG....GG..',
+    '.GG......GG.',
+    '............'
+  ];
+
+  const SPIDER_GRID = [
+    '....PPPP....',
+    '..PPPPPPPP..',
+    '.PPRRPPRRPP.',
+    'PPPPPPPPPPPP',
+    'P.PPPPPPPP.P',
+    'P..PP..PP..P',
+    'P.P......P.P',
+    '............'
+  ];
+
   function register(key, grid, pal) {
     const img = createPixelCanvas(grid, pal);
     cache[key] = { img, flash: makeWhiteMask(img) };
   }
+
+  ns.getSpriteDataUrl = function (key) {
+    const entry = cache[key] || cache.slime;
+    return entry.img.toDataURL();
+  };
 
   ns.initSprites = function () {
     register('hero_idle', HERO_IDLE, HERO_PAL);
@@ -341,9 +370,23 @@ window.Aetheria = window.Aetheria || {};
     register('lich', LICH_GRID, { C: '#38bdf8', P: '#4c1d95', E: '#fde047', Y: '#facc15' });
     register('mimic', MIMIC_GRID, { Y: '#facc15', B: '#92400e', R: '#ef4444' });
 
+    register('wolf', WOLF_GRID, { K: '#1e293b', G: '#475569', R: '#ef4444', W: '#cbd5e1' });
+    register('spider', SPIDER_GRID, { P: '#3b0764', R: '#4ade80' });
+    register('demon', ORC_GRID, { G: '#991b1b', R: '#facc15', W: '#fde047', B: '#450a0a', D: '#1c1917', S: '#f97316' });
+    register('crystalGuard', GOLEM_GRID, { S: '#38bdf8', D: '#1e3a8a', C: '#e0f2fe', Y: '#facc15' });
+    register('voidGhost', LICH_GRID, { C: '#c084fc', P: '#1e1b4b', E: '#f43f5e', Y: '#38bdf8' });
+    register('yeti', GOLEM_GRID, { S: '#e2e8f0', D: '#94a3b8', C: '#38bdf8', Y: '#0284c7' });
+    register('iceKnight', KNIGHT_GRID, { P: '#38bdf8', D: '#1e3a8a', R: '#e0f2fe', S: '#bae6fd' });
+    register('fallenAngel', BAT_GRID, { P: '#1e1b4b', E: '#facc15', R: '#f43f5e' });
+    register('titan', GOLEM_GRID, { S: '#b45309', D: '#451a03', C: '#f97316', Y: '#fde047' });
+    register('aetherReaper', LICH_GRID, { C: '#f43f5e', P: '#090b12', E: '#facc15', Y: '#e879f9' });
+
     register('orcBoss', ORC_GRID, { G: '#dc2626', R: '#fde047', W: '#ffffff', B: '#450a0a', D: '#1f2937', S: '#f59e0b' });
     register('lichBoss', LICH_GRID, { C: '#f43f5e', P: '#1e1b4b', E: '#38bdf8', Y: '#fde047' });
+    register('spiderQueen', SPIDER_GRID, { P: '#581c87', R: '#f43f5e' });
     register('dragonBoss', DRAGON_GRID, { R: '#dc2626', Y: '#facc15', O: '#f97316' });
+    register('iceKing', KNIGHT_GRID, { P: '#7dd3fc', D: '#0c4a6e', R: '#facc15', S: '#e0f2fe' });
+    register('aetherLord', DRAGON_GRID, { R: '#7e22ce', Y: '#38bdf8', O: '#ec4899' });
   };
 
   ns.drawSprite = function (ctx, key, x, y, scale, flipX, hitFlash) {
