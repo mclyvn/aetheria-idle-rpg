@@ -734,15 +734,16 @@ window.Aetheria = window.Aetheria || {};
       const s = this.eng.state;
       if (!this.forgeSlot) this.forgeSlot = 'weapon';
       if (this.forgeTier === undefined) this.forgeTier = 0;
+      if (this.forgeQuality === undefined) this.forgeQuality = 0;
 
-      const resSig = ns.RESOURCE_ORDER.map((k) => this.eng.getResourceCount(k)).join(',');
+      const resSig = ns.RESOURCE_ORDER.map((k) => `${this.eng.getResourceCount(k)}:${this.eng.getResourceQualityCount(k, 1)}:${this.eng.getResourceQualityCount(k, 2)}`).join(',');
       const gemSig = Object.keys(s.gems || {}).map((k) => `${k}:${s.gems[k]}`).join(',');
       const skSig = `${s.heroLv}|${this.eng.getSkillNodeRank('smith_craft')}|${this.eng.getSkillNodeRank('smith_upgrade')}|${this.eng.getSkillNodeRank('gem_unlock')}|${this.eng.getSkillNodeRank('gem_socket')}`;
       const gearSig =
         (s.talents.slotPower || 0) +
         '|' +
         s.gold + '|' + s.dust + '|' +
-        this.forgeSlot + ':' + this.forgeTier + '|' +
+        this.forgeSlot + ':' + this.forgeTier + ':' + this.forgeQuality + '|' +
         resSig + '|' + gemSig + '|' + skSig + '|' +
         ns.SLOT_ORDER.map((id) => `${s.slotEnhance[id]}:${s.equipped[id] ? s.equipped[id].uid + ':' + (s.equipped[id].upgradeLv || 0) + ':' + JSON.stringify(s.equipped[id].sockets || []) : ''}`).join(',') +
         '|' +
@@ -845,16 +846,17 @@ window.Aetheria = window.Aetheria || {};
 
       const slotOpts = ns.SLOT_ORDER.map((id) => `<option value="${id}" ${this.forgeSlot === id ? 'selected' : ''}>${ns.SLOTS[id].icon} ${ns.SLOTS[id].label}</option>`).join('');
       const tierOpts = ns.FORGE_TIERS.map((t) => `<option value="${t.tier}" ${this.forgeTier === t.tier ? 'selected' : ''}>Bậc ${t.tier + 1}: ${t.name} (Lv.${t.reqHeroLv}+)</option>`).join('');
+      const qualOpts = ns.RESOURCE_QUALITIES.map((q) => `<option value="${q.id}" ${this.forgeQuality === q.id ? 'selected' : ''}>NL: ${q.name}${q.bonusAffix > 0 ? ` (+${Math.round((q.mult - 1) * 100)}%, +${q.bonusAffix} dòng)` : ''}</option>`).join('');
 
       const { gold, resCosts, tCfg } = this.eng.getForgeCost(this.forgeSlot, this.forgeTier);
       const lvOk = (s.heroLv || 1) >= tCfg.reqHeroLv;
       const goldOk = s.gold >= gold;
-      const resOk = this.eng.canAffordResources(resCosts);
+      const resOk = this.eng.canAffordResources(resCosts, this.forgeQuality);
       const canForge = lvOk && goldOk && resOk && s.inventory.length < s.invCap;
 
       const costHtml = Object.keys(resCosts).map((k) => {
         const r = ns.RESOURCES[k] || { icon: '📦', name: k };
-        const have = this.eng.getResourceCount(k);
+        const have = this.eng.getResourceQualityCount(k, this.forgeQuality);
         const need = resCosts[k];
         return `<span style="color:${have >= need ? '#4ade80' : '#f87171'}">${r.icon} ${have}/${need}</span>`;
       }).join(' ');
@@ -863,6 +865,7 @@ window.Aetheria = window.Aetheria || {};
         <div class="forge-controls">
           <select id="forge-slot-sel" class="pixel-select">${slotOpts}</select>
           <select id="forge-tier-sel" class="pixel-select">${tierOpts}</select>
+          <select id="forge-qual-sel" class="pixel-select">${qualOpts}</select>
         </div>
         <div class="forge-cost-row">
           <div>
@@ -881,8 +884,12 @@ window.Aetheria = window.Aetheria || {};
         this.forgeTier = parseInt(e.target.value, 10) || 0;
         this.dirty = true;
       });
+      document.getElementById('forge-qual-sel').addEventListener('change', (e) => {
+        this.forgeQuality = parseInt(e.target.value, 10) || 0;
+        this.dirty = true;
+      });
       document.getElementById('btn-forge-now').addEventListener('click', () => {
-        this.eng.forgeItem(this.forgeSlot, this.forgeTier);
+        this.eng.forgeItem(this.forgeSlot, this.forgeTier, this.forgeQuality);
         this.dirty = true;
       });
     }
@@ -950,9 +957,14 @@ window.Aetheria = window.Aetheria || {};
       this.el.resourcesBag.innerHTML = ns.RESOURCE_ORDER.map((k) => {
         const r = ns.RESOURCES[k];
         const amt = this.eng.getResourceCount(k);
+        const pure = this.eng.getResourceQualityCount(k, 1) - this.eng.getResourceQualityCount(k, 2);
+        const perf = this.eng.getResourceQualityCount(k, 2);
+        const qBadge = (pure > 0 || perf > 0)
+          ? `<small style="font-size:12px">${pure > 0 ? `<span style="color:#4ade80">TK:${pure}</span>` : ''}${perf > 0 ? ` <span style="color:#38bdf8">HM:${perf}</span>` : ''}</small>`
+          : '';
         return `
           <div class="res-chip" title="${r.name}: ${r.desc}">
-            <span>${r.icon} ${r.name}</span>
+            <span>${r.icon} ${r.name} ${qBadge}</span>
             <strong style="color:${r.color}">${ns.formatNum(amt)}</strong>
           </div>
         `;
@@ -1541,13 +1553,16 @@ window.Aetheria = window.Aetheria || {};
       const avail = this.eng.getAvailableSkillPoints();
       const spent = this.eng.getSpentSkillPoints();
       const maxSp = this.eng.getMaxSkillPoints();
-      const resetCost = 100 + spent * 25;
+      const unlearnCost = this.eng.getUnlearnCost();
+      const resetCost = this.eng.getResetSkillTreeCost();
+      const canUnlearnPay = s.gold >= unlearnCost.gold && s.cores >= unlearnCost.cores && this.eng.getResourceCount('crystal') >= unlearnCost.crystal;
+      const canResetPay = spent > 0 && s.gold >= resetCost.gold && s.cores >= resetCost.cores && this.eng.getResourceCount('crystal') >= resetCost.crystal;
 
       if (this.el.heroLvSummary) {
         this.el.heroLvSummary.textContent = `Hero Lv.${lv} (${ns.formatNum(exp)}/${ns.formatNum(need)} EXP)`;
       }
 
-      const skSig = `${lv}|${Math.floor(exp / 10)}|${avail}|${spent}|${s.gold >= resetCost}|` +
+      const skSig = `${lv}|${Math.floor(exp / 10)}|${avail}|${spent}|${s.unlearnCount || 0}|${canUnlearnPay}|${canResetPay}|` +
         ns.SKILL_NODES.map((n) => this.eng.getSkillNodeRank(n.id)).join(',');
       if (this.lastSkillTreeSig === skSig) return;
       this.lastSkillTreeSig = skSig;
@@ -1559,16 +1574,26 @@ window.Aetheria = window.Aetheria || {};
         const nodesHtml = nodes.map((n) => {
           const rank = this.eng.getSkillNodeRank(n.id);
           const maxed = rank >= n.maxRank;
-          const canUp = !maxed && avail >= 1;
+          const upChk = this.eng.canUpgradeSkillNode(n.id);
+          const unChk = this.eng.canUnlearnSkillNode(n.id);
+          const lockNote = !maxed && !upChk.ok && upChk.reason !== 'Thiếu SP'
+            ? `<span style="color:#fb923c">🔒 ${upChk.reason}</span>`
+            : '';
+          const unBtn = rank > 0
+            ? `<button class="pixel-btn btn-xs btn-danger" data-sk-unlearn="${n.id}" ${unChk.ok && canUnlearnPay ? '' : 'disabled'} title="${unChk.ok ? `Quên 1 cấp (${ns.formatNum(unlearnCost.gold)}🪙 ${unlearnCost.cores}🔮 ${unlearnCost.crystal}💎)` : unChk.reason}">-1</button>`
+            : '';
           return `
             <div class="skill-node-row">
               <div class="upg-info">
                 <span class="upg-title">${n.icon} ${n.name} <small>(${rank}/${n.maxRank})</small></span>
-                <span class="upg-sub">${n.desc}</span>
+                <span class="upg-sub">${n.desc} ${lockNote}</span>
               </div>
-              <button class="pixel-btn btn-xs ${canUp ? 'btn-push' : ''}" data-sk-node="${n.id}" ${canUp ? '' : 'disabled'}>
-                ${maxed ? 'MAX' : '+1 SP'}
-              </button>
+              <div style="display:flex;gap:4px;align-items:center">
+                ${unBtn}
+                <button class="pixel-btn btn-xs ${upChk.ok ? 'btn-push' : ''}" data-sk-node="${n.id}" ${upChk.ok ? '' : 'disabled'}>
+                  ${maxed ? 'MAX' : '+1 SP'}
+                </button>
+              </div>
             </div>
           `;
         }).join('');
@@ -1588,10 +1613,11 @@ window.Aetheria = window.Aetheria || {};
         <div class="skill-sp-header">
           <div>
             <strong>Điểm Kỹ Năng (SP): <span style="color:#facc15">${avail}</span></strong>
-            <span class="hint-text"> (Đã dùng ${spent}/${maxSp} • Giới hạn tối đa ${ns.MAX_SKILL_POINTS} SP — chỉ đủ nâng Chiến Đấu + 1 Nghề Phụ)</span>
+            <span class="hint-text"> (Đã dùng ${spent}/${maxSp} • Tối đa ${ns.MAX_SKILL_POINTS} SP)</span>
+            <div class="hint-text">Phí Quên -1 SP: ${ns.formatNum(unlearnCost.gold)}🪙 ${unlearnCost.cores}🔮 ${unlearnCost.crystal}💎 (Tăng dần nếu đổi nghề nhiều lần!)</div>
           </div>
-          <button class="pixel-btn btn-xs btn-danger" id="btn-reset-sp" ${spent > 0 && s.gold >= resetCost ? '' : 'disabled'}>
-            🔄 Tẩy Điểm (${ns.formatNum(resetCost)}🪙)
+          <button class="pixel-btn btn-xs btn-danger" id="btn-reset-sp" ${canResetPay ? '' : 'disabled'}>
+            🔄 Tẩy Toàn Bộ (${ns.formatNum(resetCost.gold)}🪙 ${resetCost.cores}🔮 ${resetCost.crystal}💎)
           </button>
         </div>
         ${branchesHtml}
@@ -1600,6 +1626,13 @@ window.Aetheria = window.Aetheria || {};
       this.el.skillTreePanel.querySelectorAll('[data-sk-node]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.eng.upgradeSkillNode(btn.dataset.skNode);
+          this.dirty = true;
+        });
+      });
+
+      this.el.skillTreePanel.querySelectorAll('[data-sk-unlearn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.eng.unlearnSkillNode(btn.dataset.skUnlearn);
           this.dirty = true;
         });
       });
