@@ -14,7 +14,7 @@ window.Aetheria = window.Aetheria || {};
       gatherRes: { wood: 0, ore: 0, herb: 0, crystal: 0 },
       buildings: { clanHall: 0, lumberCamp: 0, smeltery: 0, alchemyGarden: 0, crystalShrine: 0 },
       clan: { name: 'Hội Aetheria', emblem: '🛡️', level: 1, exp: 0 },
-      world: { heroX: 1380, heroY: 1100, targetX: 1380, targetY: 1100, biome: 'forest' },
+      world: { mapTier: 1, heroX: 1380, heroY: 1100, targetX: 1380, targetY: 1100, biome: 'forest' },
       party: [
         { unlocked: true, classId: 'warrior' },
         { unlocked: false, classId: 'archer' },
@@ -667,6 +667,19 @@ window.Aetheria = window.Aetheria || {};
       return merges;
     }
 
+    getActiveWorldConfig() {
+      const tier = (this.state.world && this.state.world.mapTier) || 1;
+      return ns.WORLD_MAPS.find((w) => w.tier === tier) || ns.WORLD_MAPS[0];
+    }
+
+    getEffectiveStage() {
+      const s = this.state;
+      if (!s.pushMode && s.farmMapId && s.world) {
+        return ns.getWorldLevelAt(s.world.heroX, s.world.heroY, s.world.mapTier || 1);
+      }
+      return s.stage;
+    }
+
     spawnWave() {
       this.enemies = [];
       this.bossTimer = 0;
@@ -678,21 +691,22 @@ window.Aetheria = window.Aetheria || {};
       }
 
       const zone = this.getActiveZone();
+      const effStage = this.getEffectiveStage();
       const isBossWave = s.wave === 10 && s.pushMode;
 
       if (isBossWave) {
         const bossTpl = ns.ENEMIES[zone.boss];
-        this.spawnEnemy(bossTpl, s.stage, true, false);
+        this.spawnEnemy(bossTpl, effStage, true, false);
         this.bossMaxTimer = 30;
         this.bossTimer = 30;
         ns.Audio.boss();
-        this.log(`⚠️ Boss Ải ${s.stage}: ${bossTpl.name} xuất hiện!`, '#ff6b6b');
+        this.log(`⚠️ Boss Ải ${effStage}: ${bossTpl.name} xuất hiện!`, '#ff6b6b');
       } else {
         const count = 2 + Math.floor(Math.random() * 2) + (s.wave >= 7 ? 1 : 0);
         for (let i = 0; i < count; i++) {
           const mobKey = zone.mobs[Math.floor(Math.random() * zone.mobs.length)];
           const isElite = i === 0 && Math.random() < 0.16;
-          this.spawnEnemy(ns.ENEMIES[mobKey], s.stage, false, isElite, i * 56);
+          this.spawnEnemy(ns.ENEMIES[mobKey], effStage, false, isElite, i * 56);
         }
       }
       this.markDirty();
@@ -771,7 +785,7 @@ window.Aetheria = window.Aetheria || {};
           const step = Math.min(dist, marchSpd);
           wState.heroX += (dx / dist) * step;
           wState.heroY += (dy / dist) * step;
-          const newBiome = ns.getWorldBiome(wState.heroX, wState.heroY);
+          const newBiome = ns.getWorldBiome(wState.heroX, wState.heroY, wState.mapTier || 1);
           if (newBiome !== wState.biome) {
             wState.biome = newBiome;
             if (!this.state.pushMode) {
@@ -1193,7 +1207,10 @@ window.Aetheria = window.Aetheria || {};
       const lvCfg = this.dungeon
         ? ns.DUNGEON_LEVELS.find((l) => l.lv === (this.dungeon.lv || 1)) || ns.DUNGEON_LEVELS[0]
         : null;
-      const stageRef = this.dungeon ? Math.max(1, this.state.maxStage + lvCfg.stageBonus) : this.state.stage;
+      const worldCfg = !this.dungeon && !this.state.pushMode ? this.getActiveWorldConfig() : null;
+      const stageRef = this.dungeon
+        ? Math.max(1, this.state.maxStage + lvCfg.stageBonus)
+        : this.getEffectiveStage();
       const goldBase = 9 * Math.pow(1.14, stageRef - 1) * st.goldMult * (lvCfg ? lvCfg.rewardMult : 1);
       const goldMult = enemy.isMimic ? 6 : enemy.isBoss ? 5 : enemy.isElite ? 2.5 : 1;
       const goldDrop = Math.max(1, Math.round(goldBase * goldMult * (0.85 + Math.random() * 0.3)));
@@ -1233,7 +1250,7 @@ window.Aetheria = window.Aetheria || {};
 
       const dropChance = enemy.isBoss ? 1.0 : enemy.isElite ? 0.65 : 0.24;
       if (Math.random() < dropChance) {
-        const minRar = enemy.isBoss ? 2 : 0;
+        const minRar = Math.max(enemy.isBoss ? 2 : 0, worldCfg ? worldCfg.minRarity : 0);
         const item = this.generateItem(stageRef, minRar);
         this.spawnDrop(enemy.x, enemy.y - 16, 'item', item);
       }
@@ -1252,7 +1269,8 @@ window.Aetheria = window.Aetheria || {};
         if (Math.random() < gatherChance) {
           const baseAmt = enemy.isBoss ? 5 : enemy.isElite ? 3 : 1;
           const bonus = Math.floor(stageRef / 15);
-          const amt = Math.max(1, Math.round((baseAmt + bonus) * this.getGatherYieldMult()));
+          const worldYield = worldCfg ? worldCfg.yieldMult : 1;
+          const amt = Math.max(1, Math.round((baseAmt + bonus) * this.getGatherYieldMult() * worldYield));
           this.spawnDrop(enemy.x, enemy.y - 16, activeZone.resource, amt);
         }
       }
@@ -1544,18 +1562,41 @@ window.Aetheria = window.Aetheria || {};
       this.markDirty();
     }
 
+    selectWorldTier(tier) {
+      const cfg = ns.WORLD_MAPS.find((w) => w.tier === tier);
+      if (!cfg || this.state.maxStage < cfg.unlockStage) return false;
+      const w = this.state.world;
+      w.mapTier = tier;
+      w.heroX = 1380;
+      w.heroY = 1100;
+      w.targetX = 1380;
+      w.targetY = 1100;
+      w.biome = ns.getWorldBiome(1380, 1100, tier);
+      this.state.pushMode = false;
+      this.state.bossFailed = false;
+      this.state.farmMapId = w.biome;
+      this.state.wave = 1;
+      this.seedWorldSpawns();
+      this.log(`${cfg.icon} Tiến vào ${cfg.name} (Lv.${cfg.minLv}–${cfg.maxLv})!`, '#ffd447');
+      this.spawnWave();
+      this.markDirty();
+      return true;
+    }
+
     marchToWorldPos(x, y) {
       const cx = Math.max(40, Math.min(ns.WORLD_WIDTH - 40, Math.round(x)));
       const cy = Math.max(40, Math.min(ns.WORLD_HEIGHT - 40, Math.round(y)));
+      const tier = (this.state.world && this.state.world.mapTier) || 1;
       this.state.world.targetX = cx;
       this.state.world.targetY = cy;
-      const targetBiome = ns.getWorldBiome(cx, cy);
+      const targetBiome = ns.getWorldBiome(cx, cy, tier);
+      const targetLv = ns.getWorldLevelAt(cx, cy, tier);
       const wasPush = this.state.pushMode;
       this.state.pushMode = false;
       this.state.bossFailed = false;
-      this.state.farmMapId = ns.getWorldBiome(this.state.world.heroX, this.state.world.heroY);
+      this.state.farmMapId = ns.getWorldBiome(this.state.world.heroX, this.state.world.heroY, tier);
       const zCfg = ns.MAP_TYPES.find((m) => m.id === targetBiome);
-      this.log(`🧭 Hành quân tới (${cx}, ${cy}) — hướng về ${zCfg ? zCfg.name : 'vùng đất mới'}!`, '#38bdf8');
+      this.log(`🧭 Hành quân tới (${cx}, ${cy}) — ${zCfg ? zCfg.name : 'vùng mới'} (Quái Lv.${targetLv})!`, '#38bdf8');
       if (wasPush) {
         this.state.wave = 1;
         this.spawnWave();
